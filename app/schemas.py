@@ -1,0 +1,106 @@
+"""Contrats de données entre le LLM, les agents et les outils."""
+from __future__ import annotations
+
+from datetime import date
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class IntentType(str, Enum):
+    """Liste fermée des intentions reconnues."""
+
+    CREATE_TASK = "creer_tache"
+    UPDATE_RECORD = "maj_enregistrement"
+    PREPARE_EMAIL = "preparer_email"
+    SEND_EMAIL = "envoyer_email"
+    GENERATE_REPORT = "generer_rapport"
+    SEARCH = "rechercher"
+    OTHER = "autre"
+
+
+class Entities(BaseModel):
+    """Informations extraites de la demande."""
+
+    title: str | None = None
+    description: str | None = None
+    assignee: str | None = None
+    due_date: date | None = None
+    customer: str | None = None
+    recipient_email: str | None = None
+    record_type: str | None = None
+    record_id: str | None = None
+    fields_to_update: dict[str, str] = Field(default_factory=dict)
+    period_start: date | None = None
+    period_end: date | None = None
+    report_type: str | None = None
+
+
+class Intent(BaseModel):
+    """Intention détectée par le routeur."""
+
+    intent: IntentType
+    confidence: float = Field(ge=0, le=1)
+    entities: Entities
+    missing_fields: list[str] = Field(default_factory=list)
+    reasoning: str = Field(max_length=300)
+
+
+class Risk(str, Enum):
+    """Niveau de risque d'un outil ou d'une étape."""
+
+    LOW = "faible"
+    MEDIUM = "moyen"
+    HIGH = "eleve"
+
+
+class Step(BaseModel):
+    """Étape d'un plan : un appel d'outil."""
+
+    id: int
+    tool: str
+    args: dict
+    depends_on: list[int] = Field(default_factory=list)
+    risk: Risk | None = None
+    status: str = "pending"
+    result: dict | None = None
+
+
+class Plan(BaseModel):
+    """Plan d'actions ordonné."""
+
+    steps: list[Step]
+    summary: str
+
+
+class ApprovalDecision(BaseModel):
+    """Décision humaine sur une étape sensible."""
+
+    step_id: int
+    decision: str
+    edited_args: dict | None = None
+    comment: str | None = None
+
+
+REQUIRED_FIELDS: dict[IntentType, list[tuple[str, ...]]] = {
+    IntentType.CREATE_TASK: [("title",)],
+    IntentType.UPDATE_RECORD: [("record_type",), ("record_id",), ("fields_to_update",)],
+    IntentType.PREPARE_EMAIL: [("recipient_email", "customer"), ("description",)],
+    IntentType.SEND_EMAIL: [("recipient_email",), ("description",)],
+    IntentType.GENERATE_REPORT: [("report_type",), ("period_start",), ("period_end",)],
+    IntentType.SEARCH: [("description",)],
+    IntentType.OTHER: [],
+}
+
+
+def compute_missing_fields(intent: IntentType, entities: Entities) -> list[str]:
+    """Renvoie les champs obligatoires absents pour cette intention.
+
+    Chaque groupe est une alternative : un seul champ renseigné suffit.
+    Le premier nom du groupe sert à désigner le manque.
+    """
+    missing: list[str] = []
+    for group in REQUIRED_FIELDS[intent]:
+        if not any(getattr(entities, name) for name in group):
+            missing.append(group[0])
+    return missing

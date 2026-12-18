@@ -1,0 +1,20 @@
+"""Configuration commune des tests : LLM simulé et base SQLite temporaire."""
+from __future__ import annotations
+
+import pytest
+
+from app import llm
+
+
+@pytest.fixture(autouse=True)
+def _env(tmp_path, monkeypatch):
+    """Isole chaque test : backend simulé, base et rapports temporaires."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    monkeypatch.setenv("REPORTS_DIR", str(tmp_path / "reports"))
+    monkeypatch.setenv("INTERNAL_EMAIL_DOMAIN", "exemple.com")
+    monkeypatch.setenv("WEBHOOK_TOKEN", "jeton-test")
+    for name in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    yield
+    llm.set_llm(None)
