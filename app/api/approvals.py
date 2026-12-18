@@ -1,0 +1,133 @@
+"""Routes de validation humaine : file d'attente et décisions."""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.agents.approval import DecisionError, decide, expire_stale_approvals, has_pending
+from app.db.models import Approval, Contact, Request, Task
+from app.db.session import session_scope
+from app.graph import resume_request
+from app.schemas import ApprovalDecision
+from app.tools.crm import contact_to_dict
+from app.tools.tasks import task_to_dict
+
+router = APIRouter(tags=["approvals"])
+
+ACTIONS = {
+    "email.send": "Envoyer un email à {to}",
+    "email.draft": "Enregistrer un brouillon d'email pour {to}",
+    "crm.update": "Modifier l'enregistrement {record_type} n° {record_id}",
+    "crm.delete": "Supprimer l'enregistrement {record_type} n° {record_id}",
+    "tasks.update": "Modifier la tâche n° {task_id}",
+    "tasks.delete": "Supprimer la tâche n° {task_id}",
+}
+
+
+class DecisionIn(BaseModel):
+    """Corps de `POST /approvals/{id}/decision`."""
+
+    decision: Literal["approve", "edit", "reject"]
+    edited_args: dict | None = None
+    comment: str | None = None
+
+
+def _plan_step(request: Request | None, step_id: int) -> dict | None:
+    """Étape du plan enregistré portant cet identifiant."""
+    steps = (request.plan or {}).get("steps", []) if request else []
+    return next((step for step in steps if step["id"] == step_id), None)
+
+
+def _email_content(request: Request | None, approval: Approval) -> dict:
+    """Destinataire, objet et corps de l'email concerné (brouillon de l'étape liée)."""
+    if approval.tool == "email.draft":
+        return dict(approval.args)
+    step = _plan_step(request, approval.step_id) or {}
+    for dependency in step.get("depends_on", []):
+        source = _plan_step(request, dependency)
+        if source and source["tool"] == "email.draft":
+            return dict(source["args"])
+    return {}
+
+
+def _as_int(value: object) -> int | None:
+    """Convertit un identifiant en entier, ou `None` s'il n'en est pas un."""
+    try:
+        return int(str(value))
+    except ValueError:
+        return None
+
+
+def _current_values(db: Session, approval: Approval) -> dict | None:
+    """Valeurs actuelles de l'enregistrement visé par une modification ou suppression."""
+    args = approval.args
+    if approval.tool.startswith("crm."):
+        record_id = _as_int(args.get("record_id"))
+        record = db.get(Contact, record_id) if record_id is not None else None
+        return contact_to_dict(record) if record else None
+    if approval.tool.startswith("tasks."):
+        task_id = _as_int(args.get("task_id"))
+        task = db.get(Task, task_id) if task_id is not None else None
+        return task_to_dict(task) if task else None
+    return None
+
+
+def describe(db: Session, approval: Approval) -> dict:
+    """Ce que voit le validateur (section 10.2)."""
+    request = db.get(Request, approval.request_id)
+    email = _email_content(request, approval) if approval.tool.startswith("email.") else {}
+    labels = {"to": "?", "record_type": "?", "record_id": "?", "task_id": "?",
+              **email, **approval.args}
+    return {
+        "id": approval.id, "request_id": approval.request_id, "step_id": approval.step_id,
+        "tool": approval.tool, "args": approval.args, "status": approval.status,
+        "action": ACTIONS.get(approval.tool, approval.tool).format_map(labels),
+        "raw_message": request.raw_message if request else None,
+        "email": email or None,
+        "before": _current_values(db, approval),
+        "after": approval.args.get("fields"),
+        "decided_by": approval.decided_by, "comment": approval.comment,
+        "created_at": approval.created_at.isoformat(),
+        "decided_at": approval.decided_at.isoformat() if approval.decided_at else None,
+    }
+
+
+def _expire(db: Session, background: BackgroundTasks) -> None:
+    """Expire les approbations trop anciennes et relance les demandes concernées."""
+    for request_id in expire_stale_approvals(db):
+        background.add_task(resume_request, request_id, "expired")
+
+
+@router.get("/approvals")
+def list_approvals(background: BackgroundTasks, status: str = "pending") -> list[dict]:
+    """File des validations, filtrée par statut (`all` pour tout voir)."""
+    with session_scope() as db:
+        _expire(db, background)
+        query = select(Approval).order_by(Approval.id)
+        if status != "all":
+            query = query.where(Approval.status == status)
+        return [describe(db, approval) for approval in db.scalars(query)]
+
+
+@router.post("/approvals/{approval_id}/decision")
+def post_decision(approval_id: int, body: DecisionIn, background: BackgroundTasks,
+                  x_user_id: str = Header(default="validateur")) -> dict:
+    """Enregistre la décision ; le graphe reprend quand plus rien n'est en attente."""
+    with session_scope() as db:
+        _expire(db, background)
+        try:
+            approval = decide(db, approval_id, ApprovalDecision(step_id=0, **body.model_dump()),
+                              x_user_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except DecisionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        resumed = not has_pending(db, approval.request_id)
+        result = {**describe(db, approval), "resumed": resumed}
+    if resumed:
+        background.add_task(resume_request, approval.request_id, "decided")
+    return result

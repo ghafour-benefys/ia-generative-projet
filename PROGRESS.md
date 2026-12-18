@@ -38,3 +38,11 @@ y compris après recréation du graphe (`test_approbation_apres_redemarrage_du_g
 Plan : `app/main.py`, `app/api/{requests,approvals,audit}.py` (9 routes, graphe en tâche de fond),
 `ui/streamlit_app.py` (3 pages), tests d'API (httpx) et test de lancement de l'interface.
 Vérification : `.venv/Scripts/python -m pytest tests/test_api.py tests/test_ui.py`
+Résultat étape 6 : FAIT — 159 tests verts. 9 routes testées (`tests/test_api.py`), interface testée avec
+`streamlit.testing` (`tests/test_ui.py`) et lancée réellement une fois (uvicorn + streamlit, `/health` et `/_stcore/health` OK).
+Lancement manuel : `LLM_BACKEND=fake uvicorn app.main:app` puis `streamlit run ui/streamlit_app.py`.
+
+## Étape 7 — Multi-agents et canaux : EN COURS
+Plan : quatre agents métier (`workers/*.py`) avec outils restreints, dispatcher par préfixe, prompts email/rapport,
+canal email IMAP (désactivé si variables vides), tests agents + graphe complet.
+Vérification : `.venv/Scripts/python -m pytest`
