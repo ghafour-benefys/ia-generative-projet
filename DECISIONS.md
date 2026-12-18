@@ -8,3 +8,9 @@
 | 4 | `call_structured` : 1 appel initial + `max_retries` (2) relances ; `LLMOutputError` quand les 2 relances échouent aussi. | Sections 6.1 (« après max_retries échecs ») et 15 (« 2 relances ») sont ambiguës ; on retient « 2 relances » qui est explicite. |
 | 5 | Le `FakeLLM` vit dans `app/fake_llm.py` (fichier hors arborescence) : réponses scriptées fixes, sinon règles déterministes par mots-clés. | Garde `llm.py` court ; les règles permettent `run_eval.py` et la démo sans Ollama. |
 | 6 | Rapports en Markdown seul (pas de WeasyPrint). Alembic non configuré : tables créées par `create_all` au démarrage. | Le document autorise « Markdown seul » ; l'arborescence ne contient pas de dossier de migrations. |
+| 7 | `execute(name, args, db, *, request_id, step_id, approval_args, min_risk)` : paramètres nommés ajoutés à la signature du document. | Nécessaires pour relier l'appel à son approbation (garantie 10.3) et à la demande (colonne `request_id`). |
+| 8 | L'empreinte d'approbation porte sur les arguments du plan avant résolution des références entre étapes (`$1.draft_id`). | L'approbation est demandée avant toute exécution (arêtes 7.3) : l'identifiant du brouillon n'existe pas encore. |
+| 9 | Règle « email vers un domaine externe = risque élevé » appliquée aussi à `email.draft` (dans `effective_risk`, utilisée par `risk_gate` et par `execute`). | `email.send` est déjà élevé ; la règle n'a d'effet que sur le brouillon. Choix le plus prudent. |
+| 10 | Le CRM simulé ne gère que le type `contact` (seule table métier du document). Un autre type échoue proprement. | Le document cite « commande » en exemple mais ne définit aucune table. |
+| 11 | `email.send` est une simulation : le brouillon passe à `envoye`, rien ne quitte la machine. | Interdiction d'envoyer de vrais emails ; applications métier simulées (1.3). |
+| 12 | UUID stockés en `String(36)`, JSONB en `JSON` SQLAlchemy. | Compatibilité SQLite / PostgreSQL. |

@@ -1,0 +1,95 @@
+"""Outil de génération de rapports en Markdown."""
+from __future__ import annotations
+
+from datetime import date, datetime, time
+from pathlib import Path
+
+from jinja2 import Template
+from pydantic import BaseModel, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db.models import AuditLog, Contact, EmailDraft, Report, Task
+from app.schemas import Risk
+from app.tools.base import Tool, register
+
+REPORT_TYPES = ("ventes", "taches", "activite")
+
+TEMPLATE = Template(
+    "# Rapport {{ report_type }}\n\n"
+    "Période : du {{ start }} au {{ end }}\n\n"
+    "{% if commentary %}{{ commentary }}\n\n{% endif %}"
+    "| Indicateur | Valeur |\n|---|---|\n"
+    "{% for label, value in rows %}| {{ label }} | {{ value }} |\n{% endfor %}"
+)
+
+
+class ReportArgs(BaseModel):
+    """Arguments de `reports.generate`."""
+
+    report_type: str
+    period_start: date
+    period_end: date
+    commentary: str | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "ReportArgs":
+        """Contrôle le type de rapport et l'ordre des dates."""
+        if self.report_type not in REPORT_TYPES:
+            raise ValueError(f"report_type doit valoir l'un de {REPORT_TYPES}")
+        if self.period_end < self.period_start:
+            raise ValueError("period_end précède period_start")
+        return self
+
+
+def _bounds(args: ReportArgs) -> tuple[datetime, datetime]:
+    """Bornes horaires de la période."""
+    return datetime.combine(args.period_start, time.min), datetime.combine(args.period_end, time.max)
+
+
+def _count(db: Session, column, *conditions) -> int:
+    """Compte les lignes vérifiant les conditions."""
+    return db.scalar(select(func.count(column)).where(*conditions)) or 0
+
+
+def _rows(args: ReportArgs, db: Session) -> list[tuple[str, int]]:
+    """Agrège les indicateurs du rapport demandé."""
+    start, end = _bounds(args)
+    created = Task.created_at.between(start, end)
+    if args.report_type == "taches":
+        return [("Tâches créées", _count(db, Task.id, created)),
+                ("Tâches à faire", _count(db, Task.id, created, Task.status == "a_faire")),
+                ("Tâches terminées", _count(db, Task.id, created, Task.status == "termine"))]
+    if args.report_type == "ventes":
+        return [("Contacts actifs", _count(db, Contact.id, Contact.status == "actif")),
+                ("Contacts mis à jour", _count(db, Contact.id, Contact.updated_at.between(start, end))),
+                ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end)))]
+    return [("Tâches créées", _count(db, Task.id, created)),
+            ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end))),
+            ("Appels d'outils", _count(db, AuditLog.id, AuditLog.event == "tool_called",
+                                       AuditLog.ts.between(start, end)))]
+
+
+def generate_report(args: ReportArgs, db: Session) -> dict:
+    """Produit le rapport, l'enregistre en base et dans un fichier Markdown."""
+    content = TEMPLATE.render(report_type=args.report_type, start=args.period_start.isoformat(),
+                              end=args.period_end.isoformat(), rows=_rows(args, db),
+                              commentary=args.commentary)
+    report = Report(report_type=args.report_type, period_start=args.period_start,
+                    period_end=args.period_end, content_md=content,
+                    request_id=db.info.get("request_id"))
+    db.add(report)
+    db.flush()
+    folder = Path(get_settings().reports_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"rapport_{report.id}_{args.report_type}.md"
+    path.write_text(content, encoding="utf-8")
+    report.file_path = str(path)
+    db.flush()
+    return {"report_id": report.id, "file_path": report.file_path, "content_md": content}
+
+
+register(Tool(name="reports.generate",
+              description="Produit un rapport (report_type : ventes|taches|activite, period_start, period_end).",
+              args_schema=ReportArgs, risk=Risk.LOW, handler=generate_report))

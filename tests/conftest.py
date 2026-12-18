@@ -18,3 +18,13 @@ def _env(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     yield
     llm.set_llm(None)
+
+
+@pytest.fixture
+def db():
+    """Session sur une base vierge avec les tables et les contacts de démonstration."""
+    from app.db.session import init_db, session_scope
+
+    init_db()
+    with session_scope() as session:
+        yield session
