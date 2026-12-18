@@ -13,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
+from app.agents.approval import approval_node, route_after_approval, route_after_risk_gate
 from app.agents.clarifier import clarifier_node, route_after_clarifier
 from app.agents.planner import planner_node
 from app.agents.risk_gate import risk_gate_node
@@ -57,6 +58,7 @@ def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     graph.add_node("clarifier", clarifier_node)
     graph.add_node("planner", planner_node)
     graph.add_node("risk_gate", risk_gate_node)
+    graph.add_node("approval", approval_node)
     graph.add_node("dispatcher", dispatcher_node)
     graph.add_node("executor", executor_node)
     graph.add_node("summarizer", summarizer_node)
@@ -64,7 +66,8 @@ def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     graph.add_conditional_edges("router", route_after_router, ["clarifier", "planner", "summarizer"])
     graph.add_conditional_edges("clarifier", route_after_clarifier, ["clarifier", "router"])
     graph.add_edge("planner", "risk_gate")
-    graph.add_edge("risk_gate", "dispatcher")
+    graph.add_conditional_edges("risk_gate", route_after_risk_gate, ["approval", "dispatcher"])
+    graph.add_conditional_edges("approval", route_after_approval, ["dispatcher", "summarizer"])
     graph.add_conditional_edges("dispatcher", route_after_dispatcher, ["executor", "summarizer"])
     graph.add_edge("executor", "dispatcher")
     graph.add_edge("summarizer", END)

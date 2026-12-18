@@ -26,3 +26,6 @@
 | 22 | Checkpoints SQLite dans un fichier séparé `<base>.checkpoints`. | Évite les verrous croisés entre SQLAlchemy et le checkpointer. |
 | 23 | Statut final : `failed` si erreur ou si des étapes échouent sans qu'aucune réussisse ; `rejected` si toutes les étapes sont refusées ; sinon `done`. | Le document liste les statuts sans préciser la règle. |
 | 24 | Délai global de 5 minutes par demande (section 15) non implémenté ; seul le délai de 120 s par appel LLM l'est. | Une tâche de fond FastAPI ne peut pas être interrompue proprement ; noté dans les limites connues. |
+| 25 | Les décisions sont écrites dans la table `approvals` ; le graphe ne reprend (`Command(resume=...)`) que lorsque plus aucune approbation de la demande n'est en attente, puis relit les décisions en base. | Une demande peut avoir plusieurs étapes sensibles décidées séparément via `POST /approvals/{id}/decision`. |
+| 26 | Expiration (24 h) vérifiée à la demande : au démarrage de l'API et à chaque appel des routes `/approvals`. Pas de planificateur dédié. | Simplicité ; le document ne décrit aucun composant de planification. |
+| 27 | Décision « edit » : les arguments corrigés sont validés contre le schéma de l'outil, remplacent ceux de l'étape et l'empreinte est recalculée ; le risque de l'étape reste élevé. | Garantie 10.3 : l'approbation vaut pour une empreinte précise. |

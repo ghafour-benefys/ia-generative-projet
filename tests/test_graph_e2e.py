@@ -106,7 +106,7 @@ def test_risque_du_llm_ignore_et_ecrase():
     assert request_row(request_id).plan["steps"][0]["risk"] == "eleve"
 
 
-def test_sans_approbation_un_outil_a_risque_eleve_ne_s_execute_pas():
+def test_un_outil_a_risque_eleve_attend_une_approbation():
     request_id = submit("Passe le statut du contact 3 à inactif")
     with session_scope() as db:
         assert db.get(Contact, 3).status == "actif"

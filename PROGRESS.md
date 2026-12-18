@@ -31,3 +31,10 @@ Résultat étape 4 : FAIT — 121 tests verts. « Crée une tâche… » produit
 Plan : `agents/approval.py` (lignes `approvals`, `interrupt`, décisions, expiration), arêtes
 risk_gate -> approval -> dispatcher/summarizer, tests blocage / approbation après redémarrage / refus / modification / expiration.
 Vérification : `.venv/Scripts/python -m pytest tests/test_approval.py`
+Résultat étape 5 : FAIT — 133 tests verts. `email.send` reste bloqué, s'exécute après approbation,
+y compris après recréation du graphe (`test_approbation_apres_redemarrage_du_graphe`) ; un refus annule les dépendantes.
+
+## Étape 6 — API et interface : EN COURS
+Plan : `app/main.py`, `app/api/{requests,approvals,audit}.py` (9 routes, graphe en tâche de fond),
+`ui/streamlit_app.py` (3 pages), tests d'API (httpx) et test de lancement de l'interface.
+Vérification : `.venv/Scripts/python -m pytest tests/test_api.py tests/test_ui.py`
