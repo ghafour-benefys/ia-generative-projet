@@ -14,3 +14,7 @@
 | 10 | Le CRM simulé ne gère que le type `contact` (seule table métier du document). Un autre type échoue proprement. | Le document cite « commande » en exemple mais ne définit aucune table. |
 | 11 | `email.send` est une simulation : le brouillon passe à `envoye`, rien ne quitte la machine. | Interdiction d'envoyer de vrais emails ; applications métier simulées (1.3). |
 | 12 | UUID stockés en `String(36)`, JSONB en `JSON` SQLAlchemy. | Compatibilité SQLite / PostgreSQL. |
+| 13 | Les champs manquants sont recalculés par le code (`compute_missing_fields`) et remplacent ceux du LLM. | Section 5 : « contrôlés par le code après la réponse du LLM ». |
+| 14 | Jeu d'évaluation : dates relatives notées `RELATIVE:<expr>` (présence vérifiée seulement) ; `title`/`description` comparés par recouvrement de mots ≥ 50 % ; « manque détecté » = le routeur signale au moins un champ manquant. | Le document ne précise pas ces règles de comparaison. |
+| 15 | Schémas ajoutés à `schemas.py` pour les sorties LLM non décrites : `ClarificationQuestion`, `FinalAnswer`, `EmailContent`, `ReportCommentary`. | Tout appel LLM doit produire un objet JSON validé (principe section 2). |
+| 16 | Un bloc `<contexte>` JSON (calculé par le code) accompagne le bloc `<demande>` dans les prompts. | Sépare nettement donnée utilisateur et contexte de confiance. |

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Callable
 
 from sqlalchemy.orm import Session
 
@@ -29,3 +30,14 @@ def log_event(db: Session, request_id: str | None, actor: str, event: str,
     _logger.info(json.dumps({"request_id": request_id, "actor": actor, "event": event,
                              "duration_ms": duration_ms}, ensure_ascii=False))
     return row
+
+
+def llm_logger(request_id: str | None, actor: str) -> Callable[[str, dict, int], None]:
+    """Renvoie un enregistreur d'événements LLM écrivant dans `audit_log`."""
+    from app.db.session import session_scope
+
+    def _write(event: str, payload: dict, duration_ms: int) -> None:
+        with session_scope() as db:
+            log_event(db, request_id, actor, event, payload, duration_ms)
+
+    return _write

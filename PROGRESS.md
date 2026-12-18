@@ -15,3 +15,12 @@ Vérification : `.venv/Scripts/python -m pytest tests/test_schemas.py tests/test
 Plan : `state.py`, prompts routeur/clarificateur, agents `router.py` et `clarifier.py`, règles du FakeLLM,
 `eval/dataset.jsonl` (80 messages, à valider par l'humain), `eval/run_eval.py`.
 Vérification : `.venv/Scripts/python -m pytest tests/agents` et `.venv/Scripts/python eval/run_eval.py`
+Résultat étape 3 : FAIT — 94 tests verts. `run_eval.py` avec le FakeLLM : intention 98,8 %, F1 entités 97,1 %,
+détection des manques 91,7 % (11/12). Ces chiffres mesurent les règles du LLM simulé, pas un vrai modèle.
+`eval/dataset.jsonl` : **à valider par l'humain** (voir eval/README.md).
+
+## Étape 4 — Planification et graphe : EN COURS
+Plan : prompts planner/summarizer, `planner.py` (validation + une replanification), `risk_gate.py`,
+`summarizer.py`, nœud clarificateur avec `interrupt`, `graph.py` (dispatcher + exécuteur unique),
+`db/requests.py`, test de bout en bout « Crée une tâche… ».
+Vérification : `.venv/Scripts/python -m pytest tests/test_graph_e2e.py`

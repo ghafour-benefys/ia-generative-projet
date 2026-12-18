@@ -104,3 +104,28 @@ def compute_missing_fields(intent: IntentType, entities: Entities) -> list[str]:
         if not any(getattr(entities, name) for name in group):
             missing.append(group[0])
     return missing
+
+
+class ClarificationQuestion(BaseModel):
+    """Question unique posée par le clarificateur."""
+
+    question: str = Field(min_length=1, max_length=300)
+
+
+class FinalAnswer(BaseModel):
+    """Résumé final rédigé par le synthétiseur."""
+
+    answer: str = Field(min_length=1, max_length=1500)
+
+
+class EmailContent(BaseModel):
+    """Objet et corps d'un email rédigés par l'agent email."""
+
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ReportCommentary(BaseModel):
+    """Commentaire rédigé par l'agent rapports."""
+
+    commentary: str = Field(min_length=1, max_length=1500)
