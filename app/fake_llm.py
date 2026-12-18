@@ -167,7 +167,7 @@ def _capitalize(text: str) -> str:
 
 def _strip_dates(text: str) -> str:
     """Retire d'un intitulé les compléments de date et de responsable."""
-    pattern = (r"\s*(?:,|\b(?:avant|pour|d'ici|le|ce|au plus tard)\b)?\s*"
+    pattern = (r"\s*(?:(?:,|\b(?:avant|pour|d'ici|le|ce|au plus tard)\b)\s*){0,2}"
                r"(?:\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|après-demain|"
                r"aujourd'hui)\b|(?:la )?fin du mois|la semaine prochaine|"
                r"\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2})(?:\s+prochain)?")

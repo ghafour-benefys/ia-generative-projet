@@ -124,7 +124,8 @@ def _run(name: str, args: dict, db: Session, request_id: str | None, step_id: in
                           request_id, step_id)
     db.info["request_id"] = request_id
     try:
-        return tool.handler(parsed, db)
+        with db.begin_nested():
+            return tool.handler(parsed, db)
     except ToolError:
         raise
     except Exception as exc:  # noqa: BLE001 - toute panne d'outil devient une étape en échec

@@ -28,3 +28,12 @@ def db():
     init_db()
     with session_scope() as session:
         yield session
+
+
+@pytest.fixture(autouse=True)
+def _close_graphs():
+    """Ferme les checkpointers ouverts pendant le test."""
+    yield
+    from app.graph import close_graphs
+
+    close_graphs()

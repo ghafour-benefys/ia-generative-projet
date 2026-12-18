@@ -24,3 +24,10 @@ Plan : prompts planner/summarizer, `planner.py` (validation + une replanificatio
 `summarizer.py`, nœud clarificateur avec `interrupt`, `graph.py` (dispatcher + exécuteur unique),
 `db/requests.py`, test de bout en bout « Crée une tâche… ».
 Vérification : `.venv/Scripts/python -m pytest tests/test_graph_e2e.py`
+Résultat étape 4 : FAIT — 121 tests verts. « Crée une tâche… » produit une ligne dans `tasks`
+(`tests/test_graph_e2e.py::test_creer_une_tache_produit_une_ligne_dans_tasks`).
+
+## Étape 5 — Validation humaine : EN COURS
+Plan : `agents/approval.py` (lignes `approvals`, `interrupt`, décisions, expiration), arêtes
+risk_gate -> approval -> dispatcher/summarizer, tests blocage / approbation après redémarrage / refus / modification / expiration.
+Vérification : `.venv/Scripts/python -m pytest tests/test_approval.py`

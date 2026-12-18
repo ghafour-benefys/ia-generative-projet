@@ -1,10 +1,15 @@
 """Agent clarificateur : une seule question courte quand une information manque."""
 from __future__ import annotations
 
-from app.db.audit import llm_logger
+from langgraph.types import interrupt
+
+from app.db.audit import llm_logger, log_event
+from app.db.requests import update_request
+from app.db.session import session_scope
 from app.llm import EventLogger, LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt, wrap_context
 from app.schemas import ClarificationQuestion, Intent
+from app.state import AgentState
 
 FIELD_LABELS = {
     "title": "l'intitulé de la tâche", "description": "le contenu ou l'objet de la demande",
@@ -34,3 +39,33 @@ def ask_question(raw_message: str, history: list[dict], intent: Intent | None, *
     except (LLMOutputError, LLMUnavailableError):
         return fallback_question(intent)
     return answer.question
+
+
+def clarifier_node(state: AgentState) -> dict:
+    """Nœud du graphe : pose la question, puis attend la réponse de l'utilisateur.
+
+    Premier passage : la question est rédigée et ajoutée à l'historique.
+    Second passage : `interrupt` met le graphe en pause jusqu'à la réponse.
+    """
+    history, request_id = state["history"], state["request_id"]
+    if not awaiting_answer(state):
+        question = ask_question(state["raw_message"], history, state["intent"],
+                                logger=llm_logger(request_id, "clarifier"))
+        with session_scope() as db:
+            log_event(db, request_id, "clarifier", "answer_sent", {"question": question})
+        update_request(request_id, status="clarifying")
+        return {"history": history + [{"role": "assistant", "content": question}]}
+    answer = interrupt({"type": "clarification", "question": history[-1]["content"]})
+    update_request(request_id, status="received")
+    return {"history": history + [{"role": "user", "content": str(answer)}]}
+
+
+def awaiting_answer(state: AgentState) -> bool:
+    """Vrai si la dernière entrée de l'historique est une question sans réponse."""
+    history = state["history"]
+    return bool(history) and history[-1]["role"] == "assistant"
+
+
+def route_after_clarifier(state: AgentState) -> str:
+    """Reste sur le clarificateur tant que la réponse est attendue, puis retourne au routeur."""
+    return "clarifier" if awaiting_answer(state) else "router"
