@@ -27,7 +27,9 @@ def test_evaluation_avec_le_llm_simule_affiche_les_trois_mesures():
     scores = run_eval.evaluate(run_eval.load_dataset(run_eval.DATASET))
     text = run_eval.report(scores)
     assert scores.total == 80
+    assert scores.plans == 60 and 0 < scores.plans_ok <= 60
     for label in ("Exactitude intention", "F1 des entités", "Détection des manques",
+                  "Exactitude du plan",
                   "À VALIDER PAR L'HUMAIN"):
         assert label in text
     assert 0.0 < scores.intent_accuracy <= 1.0 and 0.0 < scores.entity_f1 <= 1.0

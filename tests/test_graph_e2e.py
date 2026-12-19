@@ -78,6 +78,7 @@ def test_intention_autre_explique_les_capacites():
     request_id = submit("Quel temps fera-t-il demain ?")
     row = request_row(request_id)
     assert row.status == "done" and row.plan is None and "tâches" in row.final_answer
+    assert row.intent["intent"] == "autre"
 
 
 def test_recherche_risque_faible():

@@ -58,5 +58,7 @@ def summarizer_node(state: AgentState) -> dict:
     status = final_status(plan, error)
     with session_scope() as db:
         log_event(db, request_id, "summarizer", "answer_sent", {"answer": answer, "status": status})
-    update_request(request_id, status=status, final_answer=answer)
+    intent = state["intent"]
+    update_request(request_id, status=status, final_answer=answer,
+                   intent=intent.model_dump(mode="json") if intent else None)
     return {"final_answer": answer}

@@ -1,6 +1,6 @@
 """Évalue le routeur sur `eval/dataset.jsonl`.
 
-Mesures : exactitude de l'intention, F1 des entités, détection des manques.
+Mesures : exactitude de l'intention, F1 des entités, détection des manques, exactitude du plan.
 Usage : `python eval/run_eval.py [chemin_du_jeu]` (backend selon `LLM_BACKEND`).
 """
 from __future__ import annotations
@@ -14,6 +14,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import app.tools  # noqa: E402,F401
+from app.agents.planner import make_plan  # noqa: E402
 from app.agents.router import detect_intent  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.llm import LLMOutputError  # noqa: E402
@@ -35,6 +37,8 @@ class Scores:
     incomplete: int = 0
     incomplete_detected: int = 0
     invalid_outputs: int = 0
+    plans: int = 0
+    plans_ok: int = 0
     intent_errors: list[str] = field(default_factory=list)
 
     @property
@@ -48,6 +52,11 @@ class Scores:
         precision = self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
         recall = self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
         return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+    @property
+    def plan_accuracy(self) -> float:
+        """Part des plans contenant les outils attendus, dans le bon ordre."""
+        return self.plans_ok / self.plans if self.plans else 0.0
 
     @property
     def missing_detection(self) -> float:
@@ -108,6 +117,20 @@ def score_example(scores: Scores, example: dict, predicted: Intent | None) -> No
         scores.incomplete_detected += 1
 
 
+def score_plan(scores: Scores, example: dict, predicted: Intent | None) -> None:
+    """Compare les outils du plan à ceux attendus (messages complets seulement)."""
+    if not example["expected_tools"]:
+        return
+    scores.plans += 1
+    if predicted is None or predicted.missing_fields:
+        return
+    try:
+        tools = [step.tool for step in make_plan(predicted, example["message"], []).steps]
+    except LLMOutputError:
+        return
+    scores.plans_ok += 1 if tools == example["expected_tools"] else 0
+
+
 def load_dataset(path: Path) -> list[dict]:
     """Lit le jeu annoté, une ligne JSON par message."""
     with path.open(encoding="utf-8") as handle:
@@ -123,6 +146,7 @@ def evaluate(examples: list[dict]) -> Scores:
         except LLMOutputError:
             predicted = None
         score_example(scores, example, predicted)
+        score_plan(scores, example, predicted)
     return scores
 
 
@@ -135,6 +159,8 @@ def report(scores: Scores) -> str:
         f"F1 des entités         : {scores.entity_f1:.1%} (cible 80 %)",
         f"Détection des manques  : {scores.missing_detection:.1%} "
         f"({scores.incomplete_detected}/{scores.incomplete}, cible 85 %)",
+        f"Exactitude du plan     : {scores.plan_accuracy:.1%} "
+        f"({scores.plans_ok}/{scores.plans}, cible 80 %)",
         f"Sorties invalides      : {scores.invalid_outputs}",
         "ATTENTION : annotations du jeu À VALIDER PAR L'HUMAIN (voir eval/README.md).",
     ]

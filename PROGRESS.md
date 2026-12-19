@@ -1,5 +1,43 @@
 # PROGRESS
 
+## BILAN DE FIN DE SESSION (2026-12-19)
+
+**Étapes terminées : 1, 2, 3, 4, 5, 6, 7, 8 (toutes). Étapes non terminées : aucune.**
+
+**Tests : 192 tests, 192 réussis, 0 échec** (dernière exécution réelle : `.venv/Scripts/python -m pytest`, environ 35 s).
+Tous utilisent le FakeLLM et SQLite ; aucun LLM, aucun email, aucun service externe n'a été appelé.
+
+Vérifications faites en plus des tests :
+- API (uvicorn) et interface (streamlit) lancées réellement : `/health` et `/_stcore/health` OK.
+- Les 5 scénarios de démo du README rejoués par l'API avec le LLM simulé.
+- `docker compose config` valide ; image Docker construite ; API testée en conteneur avec PostgreSQL 16,
+  y compris la reprise d'une validation en attente après redémarrage du conteneur API.
+- `eval/run_eval.py` avec le FakeLLM : intention 98,8 %, F1 entités 97,1 %, manques 91,7 %, plan 98,3 %
+  (mesure les règles du LLM simulé, pas un vrai modèle).
+
+Non vérifié : `docker compose up` complet avec le service `ollama` (image non téléchargée, aucun modèle autorisé ici).
+
+**Blocages restants** (détail dans BLOCKERS.md) :
+- B1 — la branche `agent/build` n'a pas pu être poussée : `origin` pointe vers une URL d'exemple
+  (`votre-pseudo/agent-automation`, « Repository not found »). Les 8 commits sont locaux.
+- B2 — aucun vrai modèle testé (voulu par les consignes).
+
+### À FAIRE PAR L'HUMAIN
+1. Corriger le dépôt distant puis pousser : `git remote set-url origin <URL>` ; `git push -u origin agent/build`.
+2. Installer Ollama, choisir le modèle (7–8B, sortie structurée) et remplir `LLM_MODEL` dans `.env`.
+3. Valider les annotations de `eval/dataset.jsonl` (rédigées par l'agent de code — voir eval/README.md).
+4. Lancer `LLM_BACKEND=ollama python eval/run_eval.py` ; comparer deux modèles et remplir le tableau du README.
+5. Tester les 5 scénarios de démo du README avec le vrai modèle ; ajuster les prompts de `app/prompts/` si besoin.
+6. Relire DECISIONS.md (40 choix faits sans validation), en particulier : n° 4 (nombre de relances),
+   n° 9 et 33 (brouillon externe à risque élevé), n° 29 (pas d'authentification), n° 24 et 31 (fonctions non implémentées).
+7. Changer `DB_PASSWORD` et `WEBHOOK_TOKEN` dans `.env` avant tout déploiement.
+
+Commande de vérification globale : `.venv/Scripts/python -m pytest`
+
+---
+
+# Journal par étape
+
 ## Étape 0 — mise en place : FAIT
 - docs/ARCHITECTURE.md déplacé, branche `agent/build`, venv Python 3.13, dépendances installées, API vérifiées.
 
@@ -49,6 +87,8 @@ Vérification : `.venv/Scripts/python -m pytest`
 Résultat étape 7 : FAIT — 192 tests verts. Quatre agents métier à outils restreints, dispatcher par préfixe,
 canal webhook, canal email IMAP (désactivé si variables vides ; testé avec une boîte simulée).
 
-## Étape 8 — Livraison : EN COURS
+## Étape 8 — Livraison : FAIT
 Plan : Dockerfile, docker-compose.yml, .env.example, README complet, mesure « exactitude du plan » dans run_eval,
 `docker compose config`.
+Résultat étape 8 : FAIT — `docker compose config` valide ; image construite et testée (API en conteneur, puis
+API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s'exécute après approbation).
