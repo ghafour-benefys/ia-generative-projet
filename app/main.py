@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from app.agents.approval import expire_stale_approvals
 from app.api import approvals, audit, requests
-from app.channels import webhook
+from app.channels import email_inbox, webhook
 from app.db.session import init_db, session_scope
 from app.graph import close_graphs, resume_request
 from app.llm import get_llm
@@ -27,11 +27,14 @@ def _resume_expired() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Prépare la base au démarrage, ferme les checkpointers à l'arrêt."""
+    """Prépare la base et la relève IMAP au démarrage ; libère les ressources à l'arrêt."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     init_db()
     _resume_expired()
+    stop_polling = email_inbox.start_polling()
     yield
+    if stop_polling is not None:
+        stop_polling.set()
     close_graphs()
 
 

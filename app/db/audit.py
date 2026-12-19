@@ -32,12 +32,19 @@ def log_event(db: Session, request_id: str | None, actor: str, event: str,
     return row
 
 
-def llm_logger(request_id: str | None, actor: str) -> Callable[[str, dict, int], None]:
-    """Renvoie un enregistreur d'événements LLM écrivant dans `audit_log`."""
+def llm_logger(request_id: str | None, actor: str,
+               db: Session | None = None) -> Callable[[str, dict, int], None]:
+    """Renvoie un enregistreur d'événements LLM écrivant dans `audit_log`.
+
+    Avec `db`, l'événement rejoint la session en cours ; sinon une session dédiée est ouverte.
+    """
     from app.db.session import session_scope
 
     def _write(event: str, payload: dict, duration_ms: int) -> None:
-        with session_scope() as db:
+        if db is not None:
             log_event(db, request_id, actor, event, payload, duration_ms)
+            return
+        with session_scope() as own:
+            log_event(own, request_id, actor, event, payload, duration_ms)
 
     return _write

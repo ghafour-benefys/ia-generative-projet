@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 import re
+from typing import Callable
+
+from sqlalchemy.orm import Session
 
 from app.db.requests import update_request
 from app.db.session import session_scope
 from app.schemas import Plan, Step
 from app.state import AgentState
-from app.tools.base import ToolError, execute
+from app.tools.base import REGISTRY, ToolError, execute
 
 REF_RE = re.compile(r"^\$(\d+)\.([\w.]+)$")
 RUNNABLE = ("pending", "approved")
+Prepare = Callable[[AgentState, Step, dict, Session], dict]
 
 
 class StepReferenceError(ToolError):
@@ -64,17 +68,37 @@ def cancel_dependents(plan: Plan, step_id: int, status: str, reason: str) -> Non
             blocked.add(step.id)
 
 
-def run_step(state: AgentState, args: dict | None = None) -> dict:
-    """Exécute l'étape courante et renvoie la mise à jour de l'état.
+class ToolNotAllowedError(ToolError):
+    """L'outil demandé n'appartient pas au périmètre de l'agent."""
 
-    `args` remplace les arguments résolus (complétés par un agent métier).
+
+def is_allowed(tool: str, allowed: tuple[str, ...]) -> bool:
+    """Vrai si l'outil correspond à un nom exact ou à un préfixe `famille.`."""
+    return any(tool == rule or (rule.endswith(".") and tool.startswith(rule)) for rule in allowed)
+
+
+def describe_tools(allowed: tuple[str, ...]) -> str:
+    """Description des seuls outils visibles par un agent."""
+    return "\n".join(f"- {tool.name} : {tool.description}" for tool in REGISTRY.values()
+                     if is_allowed(tool.name, allowed))
+
+
+def run_step(state: AgentState, allowed: tuple[str, ...],
+             prepare: Prepare | None = None) -> dict:
+    """Exécute l'étape courante si l'outil est permis à l'agent ; met l'état à jour.
+
+    `prepare` laisse l'agent compléter les arguments résolus avant l'appel.
     """
     plan = state["plan"].model_copy(deep=True)
     step = get_step(plan, state["current_step"])
     with session_scope() as db:
         try:
-            call_args = args if args is not None else resolve_refs(step.args, plan)
-            step.result = execute(step.tool, call_args, db, request_id=state["request_id"],
+            if not is_allowed(step.tool, allowed):
+                raise ToolNotAllowedError(f"{step.tool} est hors du périmètre de cet agent")
+            args = resolve_refs(step.args, plan)
+            if prepare is not None:
+                args = prepare(state, step, args, db)
+            step.result = execute(step.tool, args, db, request_id=state["request_id"],
                                   step_id=step.id, approval_args=step.args, min_risk=step.risk)
             step.status = "done"
         except ToolError as exc:

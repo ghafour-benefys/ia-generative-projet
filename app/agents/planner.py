@@ -14,6 +14,7 @@ from app.state import AgentState
 from app.tools.base import REGISTRY
 
 MAX_PLANNING_ATTEMPTS = 2
+AGENT_COMPLETED_ARGS = {"email.draft": {"subject", "body"}}
 
 
 def catalogue() -> str:
@@ -51,12 +52,13 @@ def sanitize_plan(plan: Plan) -> Plan:
 
 
 def _args_error(step: Step) -> str | None:
-    """Valide les arguments d'une étape, hors champs référencés."""
+    """Valide les arguments, hors champs référencés ou complétés par l'agent métier."""
     refs = step_refs(step)
     try:
         REGISTRY[step.tool].args_schema.model_validate(step.args)
     except ValidationError as exc:
-        errors = [e for e in exc.errors() if not (e["loc"] and e["loc"][0] in refs)]
+        optional = refs.keys() | AGENT_COMPLETED_ARGS.get(step.tool, set())
+        errors = [e for e in exc.errors() if not (e["loc"] and e["loc"][0] in optional)]
         if errors:
             details = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in errors)
             return f"étape {step.id} ({step.tool}) : arguments invalides ({details})"

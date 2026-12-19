@@ -53,4 +53,14 @@ def test_validation_du_plan():
     assert "arguments invalides" in validate_plan(plan(
         Step(id=1, tool="tasks.list", args={}),
         Step(id=2, tool="email.send", args={"draft_id": "$1.draft_id", "x": 1}, depends_on=[1]),
-        Step(id=3, tool="email.draft", args={"to": "$1.email"}, depends_on=[1])))
+        Step(id=3, tool="email.draft", args={"to": "pas-une-adresse"}, depends_on=[1])))
+
+
+def test_references_et_contenu_d_email_completes_plus_tard_toleres():
+    """Une référence `$n.champ` et un brouillon sans objet ni corps restent valides :
+    la référence est résolue à l'exécution, le contenu est rédigé par l'agent email."""
+    plan = Plan(summary="s", steps=[
+        Step(id=1, tool="crm.search", args={"query": "Atlas"}),
+        Step(id=2, tool="email.draft", args={"to": "$1.results.0.email"}, depends_on=[1]),
+        Step(id=3, tool="email.send", args={"draft_id": "$2.draft_id"}, depends_on=[2])])
+    assert validate_plan(plan) is None

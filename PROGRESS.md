@@ -46,3 +46,9 @@ Lancement manuel : `LLM_BACKEND=fake uvicorn app.main:app` puis `streamlit run u
 Plan : quatre agents métier (`workers/*.py`) avec outils restreints, dispatcher par préfixe, prompts email/rapport,
 canal email IMAP (désactivé si variables vides), tests agents + graphe complet.
 Vérification : `.venv/Scripts/python -m pytest`
+Résultat étape 7 : FAIT — 192 tests verts. Quatre agents métier à outils restreints, dispatcher par préfixe,
+canal webhook, canal email IMAP (désactivé si variables vides ; testé avec une boîte simulée).
+
+## Étape 8 — Livraison : EN COURS
+Plan : Dockerfile, docker-compose.yml, .env.example, README complet, mesure « exactitude du plan » dans run_eval,
+`docker compose config`.

@@ -78,7 +78,9 @@ def effective_risk(name: str, args: dict) -> Risk:
 
 
 def _is_external(address: object) -> bool:
-    """Vrai si l'adresse n'appartient pas au domaine interne."""
+    """Vrai si l'adresse est hors du domaine interne, ou pas encore connue."""
+    if isinstance(address, str) and address.startswith("$"):
+        return True  # destinataire encore inconnu (référence à une autre étape) : prudence
     if not isinstance(address, str) or "@" not in address:
         return False
     domain = address.rsplit("@", 1)[1].strip().lower()

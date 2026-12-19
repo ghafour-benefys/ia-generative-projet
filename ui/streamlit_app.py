@@ -96,6 +96,9 @@ def page_assistant() -> None:
     state = st.session_state
     state.setdefault("messages", [])
     state.user_id = st.sidebar.text_input("Identifiant utilisateur", value=state.get("user_id", "demo"))
+    resumed = st.sidebar.text_input("Reprendre une demande (identifiant)", key="resume_id")
+    if resumed and resumed != state.get("request_id"):
+        state.request_id, state.awaiting_reply, state.reported = resumed.strip(), False, None
     prompt = st.chat_input("Votre demande (ex. « Crée une tâche pour Sara : relancer Atlas »)")
     if prompt:
         send_message(prompt)

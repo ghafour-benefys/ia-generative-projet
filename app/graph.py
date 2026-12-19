@@ -19,7 +19,11 @@ from app.agents.planner import planner_node
 from app.agents.risk_gate import risk_gate_node
 from app.agents.router import route_after_router, router_node
 from app.agents.summarizer import summarizer_node
-from app.agents.workers import next_step_id, run_step
+from app.agents.workers import get_step, next_step_id
+from app.agents.workers.crm_agent import crm_agent_node
+from app.agents.workers.email_agent import email_agent_node
+from app.agents.workers.report_agent import report_agent_node
+from app.agents.workers.task_agent import task_agent_node
 from app.config import get_settings
 from app.db.models import Request
 from app.db.requests import update_request
@@ -29,6 +33,10 @@ from app.state import AgentState
 _logger = logging.getLogger("agent.graph")
 _graphs: dict[str, tuple[CompiledStateGraph, Any]] = {}
 
+WORKERS = {"task_agent": task_agent_node, "crm_agent": crm_agent_node,
+           "email_agent": email_agent_node, "report_agent": report_agent_node}
+WORKERS_BY_PREFIX = {"tasks": "task_agent", "crm": "crm_agent", "email": "email_agent",
+                     "reports": "report_agent"}
 STATE_TYPES = [("app.schemas", name) for name in
                ("Intent", "Entities", "IntentType", "Plan", "Step", "Risk")]
 
@@ -41,14 +49,12 @@ def dispatcher_node(state: AgentState) -> dict:
     return {"current_step": step_id}
 
 
-def executor_node(state: AgentState) -> dict:
-    """Exécuteur unique : exécute l'étape courante quel que soit l'outil."""
-    return run_step(state)
-
-
 def route_after_dispatcher(state: AgentState) -> str:
-    """Vers l'exécuteur tant qu'il reste une étape, sinon vers la synthèse."""
-    return "summarizer" if state["current_step"] is None else "executor"
+    """Vers l'agent métier désigné par le préfixe de l'outil, sinon vers la synthèse."""
+    if state["current_step"] is None:
+        return "summarizer"
+    tool = get_step(state["plan"], state["current_step"]).tool
+    return WORKERS_BY_PREFIX[tool.split(".", 1)[0]]
 
 
 def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
@@ -60,7 +66,9 @@ def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     graph.add_node("risk_gate", risk_gate_node)
     graph.add_node("approval", approval_node)
     graph.add_node("dispatcher", dispatcher_node)
-    graph.add_node("executor", executor_node)
+    for name, node in WORKERS.items():
+        graph.add_node(name, node)
+        graph.add_edge(name, "dispatcher")
     graph.add_node("summarizer", summarizer_node)
     graph.add_edge(START, "router")
     graph.add_conditional_edges("router", route_after_router, ["clarifier", "planner", "summarizer"])
@@ -68,8 +76,7 @@ def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     graph.add_edge("planner", "risk_gate")
     graph.add_conditional_edges("risk_gate", route_after_risk_gate, ["approval", "dispatcher"])
     graph.add_conditional_edges("approval", route_after_approval, ["dispatcher", "summarizer"])
-    graph.add_conditional_edges("dispatcher", route_after_dispatcher, ["executor", "summarizer"])
-    graph.add_edge("executor", "dispatcher")
+    graph.add_conditional_edges("dispatcher", route_after_dispatcher, [*WORKERS, "summarizer"])
     graph.add_edge("summarizer", END)
     return graph.compile(checkpointer=checkpointer)
 
