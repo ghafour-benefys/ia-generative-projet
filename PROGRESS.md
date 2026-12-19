@@ -18,12 +18,11 @@ Vérifications faites en plus des tests :
 Non vérifié : `docker compose up` complet avec le service `ollama` (image non téléchargée, aucun modèle autorisé ici).
 
 **Blocages restants** (détail dans BLOCKERS.md) :
-- B1 — la branche `agent/build` n'a pas pu être poussée : `origin` pointe vers une URL d'exemple
-  (`votre-pseudo/agent-automation`, « Repository not found »). Les 8 commits sont locaux.
+- B1 — RÉSOLU : `agent/build` est poussée sur `https://github.com/ghafour-benefys/ia-generative-projet`.
 - B2 — aucun vrai modèle testé (voulu par les consignes).
 
 ### À FAIRE PAR L'HUMAIN
-1. Corriger le dépôt distant puis pousser : `git remote set-url origin <URL>` ; `git push -u origin agent/build`.
+1. (fait) Branche `agent/build` poussée sur GitHub ; la branche `main` n'existe pas encore sur le dépôt distant.
 2. Installer Ollama, choisir le modèle (7–8B, sortie structurée) et remplir `LLM_MODEL` dans `.env`.
 3. Valider les annotations de `eval/dataset.jsonl` (rédigées par l'agent de code — voir eval/README.md).
 4. Lancer `LLM_BACKEND=ollama python eval/run_eval.py` ; comparer deux modèles et remplir le tableau du README.
