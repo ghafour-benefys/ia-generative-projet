@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from datetime import date
 
+from app.agents.grounding import ground_intent, user_text
 from app.config import get_settings
 from app.db.audit import llm_logger
+from app.db.session import session_scope
 from app.llm import EventLogger, LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt
 from app.schemas import Intent, IntentType, compute_missing_fields
@@ -45,6 +47,10 @@ def router_node(state: AgentState) -> dict:
         intent = None
     except LLMUnavailableError as exc:
         return {"intent": None, "error": f"Le modèle local est indisponible : {exc}"}
+    if intent is not None:
+        with session_scope() as db:
+            intent = ground_intent(intent, user_text(state["raw_message"], state["history"]),
+                                   db, state["request_id"])
     if needs_clarification(intent) and questions_asked(state["history"]) >= MAX_QUESTIONS:
         return {"intent": intent, "error": "Demande abandonnée : informations toujours "
                 f"insuffisantes après {MAX_QUESTIONS} questions de clarification."}

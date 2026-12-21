@@ -1,8 +1,11 @@
 """Agent planificateur : plan d'actions validé, avec une replanification."""
 from __future__ import annotations
 
+from typing import Callable
+
 from pydantic import ValidationError
 
+from app.agents.grounding import plan_grounding_error, user_text
 from app.agents.workers import REF_RE
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
@@ -85,15 +88,26 @@ def validate_plan(plan: Plan) -> str | None:
 
 
 def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
-                    logger: EventLogger | None = None) -> tuple[Plan, str | None]:
-    """Planifie, puis replanifie une fois si le plan est invalide."""
+                    logger: EventLogger | None = None,
+                    check: Callable[[Plan], str | None] | None = None) -> tuple[Plan, str | None]:
+    """Planifie, puis replanifie une fois si le plan est invalide.
+
+    `check` est un contrôle supplémentaire (valeurs inventées) appliqué aux plans bien formés.
+    """
     plan, error = Plan(steps=[], summary=""), None
     for _ in range(MAX_PLANNING_ATTEMPTS):
         plan = make_plan(intent, raw_message, history, error=error, logger=logger)
-        error = validate_plan(plan)
+        error = validate_plan(plan) or (check(plan) if check else None)
         if error is None:
             return plan, None
     return plan, f"Plan invalide après une replanification : {error}"
+
+
+def _grounding_error(plan: Plan, state: AgentState) -> str | None:
+    """Anomalie si le plan utilise une adresse, un identifiant ou un client inventé."""
+    with session_scope() as db:
+        return plan_grounding_error(plan, user_text(state["raw_message"], state["history"]),
+                                    db, state["request_id"])
 
 
 def planner_node(state: AgentState) -> dict:
@@ -101,7 +115,8 @@ def planner_node(state: AgentState) -> dict:
     request_id, intent = state["request_id"], state["intent"]
     try:
         plan, error = plan_with_retry(intent, state["raw_message"], state["history"],
-                                      logger=llm_logger(request_id, "planner"))
+                                      logger=llm_logger(request_id, "planner"),
+                                      check=lambda plan: _grounding_error(plan, state))
     except (LLMOutputError, LLMUnavailableError) as exc:
         plan, error = Plan(steps=[], summary=""), f"Planification impossible : {exc}"
     plan_json = plan.model_dump(mode="json")
