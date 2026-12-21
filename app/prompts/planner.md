@@ -32,5 +32,5 @@ Tu ne choisis pas le niveau de risque : laisse `risk` à null, le programme le f
 <contexte>{"intent":{"intent":"maj_enregistrement","entities":{"record_type":"contact","record_id":"12","fields_to_update":{"status":"inactif"}}}}</contexte>
 {"steps":[{"id":1,"tool":"crm.update","args":{"record_type":"contact","record_id":12,"fields":{"status":"inactif"}},"depends_on":[]}],"summary":"Passer le contact 12 à inactif."}
 
-<contexte>{"intent":{"intent":"generer_rapport","entities":{"report_type":"ventes","period_start":"2026-02-01","period_end":"2026-02-28"}}}</contexte>
-{"steps":[{"id":1,"tool":"reports.generate","args":{"report_type":"ventes","period_start":"2026-02-01","period_end":"2026-02-28"},"depends_on":[]}],"summary":"Générer le rapport des ventes de février."}
+<contexte>{"intent":{"intent":"generer_rapport","entities":{"report_type":"activite","period_start":"2026-02-01","period_end":"2026-02-28"}}}</contexte>
+{"steps":[{"id":1,"tool":"reports.generate","args":{"report_type":"activite","period_start":"2026-02-01","period_end":"2026-02-28"},"depends_on":[]}],"summary":"Produire le rapport d'activité du mois de février."}
