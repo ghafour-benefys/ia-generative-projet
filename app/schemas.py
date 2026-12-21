@@ -20,10 +20,13 @@ class IntentType(str, Enum):
 
 
 class Entities(BaseModel):
-    """Informations extraites de la demande."""
+    """Informations extraites de la demande.
+
+    L'ordre des champs compte : la sortie contrainte du modèle les écrit dans cet ordre,
+    et un champ ne peut plus être produit une fois qu'un champ suivant a été écrit.
+    """
 
     title: str | None = None
-    description: str | None = None
     assignee: str | None = None
     due_date: date | None = None
     customer: str | None = None
@@ -31,9 +34,10 @@ class Entities(BaseModel):
     record_type: str | None = None
     record_id: str | None = None
     fields_to_update: dict[str, str] = Field(default_factory=dict)
+    report_type: str | None = None
     period_start: date | None = None
     period_end: date | None = None
-    report_type: str | None = None
+    description: str | None = None
 
 
 class Intent(BaseModel):
@@ -88,7 +92,7 @@ REQUIRED_FIELDS: dict[IntentType, list[tuple[str, ...]]] = {
     IntentType.PREPARE_EMAIL: [("recipient_email", "customer"), ("description",)],
     IntentType.SEND_EMAIL: [("recipient_email",), ("description",)],
     IntentType.GENERATE_REPORT: [("report_type",), ("period_start",), ("period_end",)],
-    IntentType.SEARCH: [("description",)],
+    IntentType.SEARCH: [("description", "customer", "assignee", "record_type")],
     IntentType.OTHER: [],
 }
 
