@@ -9,12 +9,12 @@
 - Contournement : tous les commits (`etape 1` à `etape 8`) existent localement sur la branche `agent/build`.
 - Résolution : l'humain a fourni l'URL `https://github.com/ghafour-benefys/ia-generative-projet` ; `origin` a été mis à jour et `agent/build` poussée.
 
-## B2 — Aucun vrai LLM dans cet environnement (par conception)
+## B2 — Aucun vrai LLM dans cet environnement (RÉSOLU le 2026-12-21)
 - Ollama n'est pas installé et aucun modèle n'a été appelé, conformément aux consignes.
 - Conséquence : les prompts, `run_eval.py` avec `LLM_BACKEND=ollama`, les 10 scénarios de bout en bout réels
   (section 20) et la comparaison de deux modèles (section 21, étape 8) restent à faire par l'humain.
 
-## B3 — Téléchargement du modèle `qwen2.5:7b` interrompu (OUVERT, 2026-12-19)
+## B3 — Téléchargement du modèle `qwen2.5:7b` interrompu (RÉSOLU le 2026-12-21)
 - Contexte : Ollama 0.40.24 est installé et répond sur `http://localhost:11434`. Seul le modèle manque.
 - Tentative 1 (11 h 33 → 15 h 07) : `ollama pull qwen2.5:7b` →
   `Error: max retries exceeded: read tcp 192.168.119.59:57852->172.64.190.1:443: wsarecv: An existing connection was forcibly closed by the remote host.`
@@ -31,3 +31,6 @@
 - Ce qu'il faut de l'humain : brancher le PC sur secteur, laisser le capot ouvert, rester sur un seul réseau
   Wi-Fi pendant ~1 h 15, puis relancer `ollama pull qwen2.5:7b` (ou demander à l'agent de continuer).
 - Reste à faire ensuite : test JSON direct, `/health`, `scripts/smoke_test.py`, `docs/RESULTATS_PHASE1.md`.
+- Résolution (2026-12-21) : PC branché sur secteur et maintenu éveillé ; la 4e exécution de `ollama pull qwen2.5:7b`
+  (la 3e avait été arrêtée à la demande de l'humain) s'est terminée en 28 minutes à 3–5 Mo/s. B2 est levé du même coup :
+  Ollama 0.40.24 et `qwen2.5:7b` sont installés, premiers résultats dans `docs/RESULTATS_PHASE1.md`.

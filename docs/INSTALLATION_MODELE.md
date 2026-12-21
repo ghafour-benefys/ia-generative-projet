@@ -69,8 +69,10 @@ ollama list
 ```
 
 Points d'attention constatés sur cette machine :
-- le téléchargement reprend seul après une coupure réseau, mais **la mise en veille du PC l'interrompt** :
-  garder le PC éveillé et branché pendant le téléchargement ;
+- il a fallu **quatre lancements** de `ollama pull` : deux ont échoué (`Error: max retries exceeded`) parce que le PC
+  est passé en veille (capot fermé, batterie faible) et que le Wi-Fi a changé de réseau ; un a été arrêté volontairement ;
+- à chaque échec, Ollama est reparti d'environ 300 Mo : il faut donc une session **sans interruption** ;
+- le lancement qui a réussi : PC branché sur secteur, capot ouvert, un seul réseau, 28 minutes à 3–5 Mo/s ;
 - les modèles sont stockés dans `%USERPROFILE%\.ollama\models`.
 
 ## 3. Brancher le projet sur le modèle
