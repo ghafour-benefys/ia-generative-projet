@@ -52,6 +52,9 @@ export LLM_MODEL=<modèle>            # le nom affiché par `ollama list`
 uvicorn app.main:app --port 8000
 ```
 
+Changer de modèle : `ollama pull <autre modèle>`, puis mettre son nom dans `LLM_MODEL` (variable d'environnement,
+ou `.env` avec Docker) et relancer l'API — rien d'autre à modifier. Comparaison chiffrée : `docs/COMPARAISON_MODELES.md`.
+
 Aucune donnée ne quitte la machine : l'API n'appelle que le service Ollama local.
 
 ## 3. Avec Docker Compose

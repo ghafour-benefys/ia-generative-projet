@@ -91,3 +91,20 @@ Plan : Dockerfile, docker-compose.yml, .env.example, README complet, mesure « e
 `docker compose config`.
 Résultat étape 8 : FAIT — `docker compose config` valide ; image construite et testée (API en conteneur, puis
 API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s'exécute après approbation).
+
+## Phase 1 — Vrai modèle local (2026-12-19 → 2026-12-21) : FAIT
+- Ollama 0.40.24 installé (installateur officiel vérifié), `qwen2.5:7b` téléchargé ; `/health` répond `llm: ok`.
+- Référence sans aucun réglage : `docs/RESULTATS_PHASE1.md` — 2 scénarios de fumée réussis sur 5.
+- Commandes réellement utilisées : `docs/INSTALLATION_MODELE.md`. Machine : `docs/MACHINE.md`.
+
+## Comparaison de modèles (2026-12-21) : FAIT, décision en attente de l'humain
+- `qwen2.5:7b` contre `qwen2.5:3b`, même code (commit `db6f2dd`), 5 scénarios + 20 messages figés (`eval/subset_20.jsonl`).
+- Rapport : `docs/COMPARAISON_MODELES.md` ; résultats bruts : `eval/resultats/`.
+- Intention 20/20 pour les deux ; demande complète : médiane 144 s (7B) contre 39 s (3B) ; 2/5 scénarios pour les deux.
+- `.env` reste sur `qwen2.5:7b` tant que l'humain n'a pas choisi. Aucun prompt modifié.
+- Vérification : `.venv\Scripts\python scripts\compare_models.py qwen2.5:7b qwen2.5:3b` (environ 40 minutes).
+
+## À FAIRE ENSUITE (proposé, non commencé)
+- Corriger le prompt du routeur : champ `description` non extrait (8 messages complets sur 12 jugés incomplets),
+  périodes relatives non converties ; puis relancer la comparaison.
+- Faire valider les annotations de `eval/dataset.jsonl` par l'équipe.
