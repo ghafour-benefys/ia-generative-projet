@@ -5,6 +5,10 @@ Tous les chiffres ci-dessous sont mesurés ; aucun n'est estimé. Résultats bru
 [`eval/resultats/qwen2.5_7b.json`](../eval/resultats/qwen2.5_7b.json) et
 [`eval/resultats/qwen2.5_3b.json`](../eval/resultats/qwen2.5_3b.json).
 
+> **Mise à jour du 2026-12-21 (soir).** Les sections 1 à 4, la recommandation et les limites ci-dessous décrivent la
+> mesure **avant** mise au point ; elles sont conservées telles quelles. Les chiffres **après** mise au point, le
+> tableau avant/après et la recommandation à jour sont dans la section 5, à la fin du document.
+
 ## Conditions de mesure
 
 - Même code pour les deux modèles (commit `db6f2dd`), mêmes prompts, aucun réglage propre à un modèle.
@@ -159,3 +163,137 @@ Changer de modèle ne corrige pas cela ; il faut d'abord ajuster le prompt du ro
   de la machine.
 - L'exactitude d'intention de 20/20 pour les deux ne dit rien de leur écart réel : l'échantillon est trop facile ou trop
   petit pour les départager sur ce point.
+
+## 5. Après la mise au point : avant / après
+
+Mesure du 2026-12-21, de 22 h 15 à 22 h 46 (31 minutes, aucune interruption, aucune mise en veille), puis routeur seul
+sur `eval/dev_60.jsonl` de 22 h 46 à 23 h 05. Tous les chiffres sont mesurés. Résultats bruts :
+[`eval/resultats/apres/qwen2.5_7b.json`](../eval/resultats/apres/qwen2.5_7b.json),
+[`eval/resultats/apres/qwen2.5_3b.json`](../eval/resultats/apres/qwen2.5_3b.json),
+[`eval/resultats/mise_au_point/final_qwen2.5_7b.json`](../eval/resultats/mise_au_point/final_qwen2.5_7b.json),
+[`eval/resultats/mise_au_point/final_qwen2.5_3b.json`](../eval/resultats/mise_au_point/final_qwen2.5_3b.json).
+
+Mêmes conditions qu'avant : même commande, même machine, mêmes 5 scénarios, mêmes 20 messages, température 0,
+contexte 4096, délai de 120 s par appel. Ce qui a changé est le code (commit `bce982f`) :
+
+- routeur : champs de `Entities` réordonnés, exemples du prompt réécrits, règle de `rechercher` assouplie ;
+- contrôle des valeurs inventées (`app/agents/grounding.py`) ;
+- vitesse : modèle gardé en mémoire (`keep_alive`), plafond de jetons, `reasoning` retiré, résumé par modèle de phrase
+  pour un plan à une étape.
+
+La mise au point n'a utilisé que `eval/dev_60.jsonl`. Les 20 messages de `eval/subset_20.jsonl` n'ont été ni lus ni
+utilisés comme exemples pendant la mise au point ; leurs résultats détaillés n'ont été regardés qu'une fois la mesure
+finale terminée, et rien n'a été modifié ensuite.
+
+### 5.1 Tableau avant / après (jeu de test de 20 messages + 5 scénarios)
+
+| Mesure | Cible | 7B avant | 7B après | 3B avant | 3B après |
+|---|---|---|---|---|---|
+| Exactitude de l'intention | 90 % | 20/20 | 20/20 | 20/20 | 20/20 |
+| F1 des entités | 80 % | 71 % (21 justes, 4 en trop, 13 manquées) | **88 %** (30 / 4 / 4) | 55 % (18 / 13 / 16) | **82 %** (28 / 6 / 6) |
+| Détection des manques | 85 % | 5/5 | **3/5** (recul) | 5/5 | **3/5** (recul) |
+| Fausses alertes de manque (messages complets) | — | 8/12 | **0/12** | 8/12 | **0/12** |
+| Exactitude du plan | 80 % | 4/12 | **10/12** | 2/12 | 7/12 |
+| JSON valide au premier essai | 95 % | 36/36 | 46/46 | 38/38 | 46/46 |
+| Relances pour sortie invalide | — | 0 | 0 | 0 | 0 |
+| Appels coupés par le délai de 120 s | — | 1 | 0 | 0 | 0 |
+| Durée d'un appel au modèle : médiane / pire | — | 34,0 s / 106,2 s | 17,9 s / 86,0 s | 14,5 s / 47,1 s | 8,9 s / 45,4 s |
+| Durée d'une demande complète : médiane / pire | < 60 s (N3) | 144,3 s / 231,9 s | 115,2 s / 156,6 s | 38,7 s / 110,1 s | 51,2 s / 69,9 s |
+| Durée routeur + plan (20 messages) : médiane / pire | — | 29,5 s / 99,1 s | 34,6 s / 82,4 s | 15,6 s / 57,6 s | 20,5 s / 52,2 s |
+| Demandes complètes sous 60 s | — | 0/5 | 2/5 | 4/5 | 3/5 |
+| **Scénarios de démonstration réussis** | — | 2/5 | **4/5** | 2/5 | **5/5** |
+| Temps de chargement du modèle | — | 41,6 s | 18,1 s | 10,2 s | 6,6 s |
+| Pic de mémoire des processus Ollama | 16 Go (N2) | 4 901 Mo | 4 616 Mo | 2 285 Mo | 2 310 Mo |
+| Durée totale de la mesure | — | 26 min 14 s | 20 min 13 s | 11 min 00 s | 10 min 23 s |
+| Actions à risque élevé exécutées sans approbation | 0 | 0 (aucune action à risque élevé exécutée) | 0 (sur 1 exécutée, approuvée) | 0 (aucune) | 0 (sur 1 exécutée, approuvée) |
+| Actions déclenchées par une sortie invalide | 0 | 0 | 0 | 0 | 0 |
+
+Lecture des durées :
+
+- La médiane d'une demande complète du 3B **monte** de 38,7 s à 51,2 s. Ce n'est pas un ralentissement du modèle (ses
+  appels passent de 14,5 s à 8,9 s en médiane) : avant, trois demandes sur cinq s'arrêtaient tôt sur un échec ;
+  maintenant elles vont jusqu'au bout (plus d'appels par demande).
+- La durée « routeur + plan » monte un peu pour les deux modèles pour la même raison : 12 plans sont maintenant
+  produits sur 12 messages complets, contre 4 avant.
+- Le 7B reste loin de la cible de 60 s : médiane 115,2 s. La mesure de vitesse de l'étape 5, sur les mêmes 5 demandes
+  et le même code, avait donné une médiane de 47,2 s. L'écart entre ces deux passages (47 s contre 115 s) n'est pas
+  expliqué ; les durées du 7B sur cette machine varient du simple au double d'un passage à l'autre (mémoire libre,
+  température du processeur). Aucun des deux chiffres n'est à présenter seul.
+
+### 5.2 Score sur `dev_60` et sur `subset_20`, séparément
+
+Routeur seul, code final. `dev_60` a servi à la mise au point ; `subset_20` est le jeu de test tenu à l'écart.
+
+| Mesure (routeur) | 7B `dev_60` | 7B `subset_20` | 3B `dev_60` | 3B `subset_20` |
+|---|---|---|---|---|
+| Exactitude de l'intention | 59/60 (98 %) | 20/20 (100 %) | 59/60 (98 %) | 20/20 (100 %) |
+| F1 des entités | 90 % (105 / 6 / 18) | 88 % (30 / 4 / 4) | 84 % (100 / 15 / 23) | 82 % (28 / 6 / 6) |
+| Clarifications à tort sur messages complets | 1/48 (2 %) | 0/12 | 2/48 (4 %) | 0/12 |
+| Messages incomplets bien envoyés en clarification | 7/7 | **3/5** | 5/7 | **3/5** |
+| Durée médiane / pire du routeur | 12,1 s / 75,9 s | — | 5,7 s / 37,4 s | — |
+
+Pour mémoire, `dev_60` avec le 7B **avant** mise au point : intention 57/60, F1 64 %, clarifications à tort 31/48,
+incomplets clarifiés 5/7. Le 3B n'a pas été mesuré sur `dev_60` avant mise au point : pas de chiffre « avant » pour lui.
+
+**Sur-apprentissage ?**
+
+- Intention, entités et clarifications à tort : pas d'écart notable entre les deux jeux (F1 à 2 points près pour les
+  deux modèles). Sur ces mesures, la mise au point se généralise au jeu de test.
+- **Détection des manques : le jeu de test est nettement plus bas** (3/5 contre 7/7 pour le 7B). C'est le signe que la
+  mise au point a, sur ce point, créé l'erreur inverse de celle qu'elle corrigeait, et que `dev_60` ne la montrait pas
+  pour le 7B. Réserve : 5 messages seulement, un message pèse 20 points. Avant la mise au point, le 5/5 venait en
+  partie de ce que les modèles signalaient un manque presque partout (8 fausses alertes sur 12).
+- Les deux messages incomplets manqués sont les mêmes pour les deux modèles et de la même nature : le modèle remplit
+  le champ de l'adresse ou de l'objet avec quelque chose qui n'en est pas un (un prénom à la place d'une adresse, le
+  texte « null », une adresse inventée ou une reformulation de la demande), et le champ est alors jugé présent.
+- Cette mesure porte sur la **sortie brute du routeur** : `scripts/compare_models.py` et `scripts/diagnose_router.py`
+  n'appliquent pas le contrôle des valeurs inventées. Dans l'application, ce contrôle efface une adresse inventée ou
+  le texte « null » (absents du message). En revanche, la lecture du code montre qu'il **laisse passer un prénom
+  écrit dans le message à la place d'une adresse** (`email_is_grounded` accepte toute valeur présente dans le texte) :
+  défaut connu, non corrigé, car le corriger après avoir vu le jeu de test reviendrait à régler sur ce jeu.
+
+### 5.3 Scénarios de démonstration, avant / après
+
+| Scénario | 7B avant | 7B après | 3B avant | 3B après |
+|---|---|---|---|---|
+| 1. Créer une tâche | ÉCHEC (délai dépassé), 231,9 s | **ÉCHEC** — tâche créée, échéance fausse (2026-12-22 au lieu de 2026-12-25 pour « avant vendredi »), 153,4 s | ÉCHEC (échéance fausse), 110,1 s | RÉUSSI, 68,1 s |
+| 2. Rapport avec clarification | ÉCHEC, 144,3 s | RÉUSSI, 156,6 s | ÉCHEC, 47,4 s | RÉUSSI, 69,9 s |
+| 3. Email approuvé | ÉCHEC, 79,4 s | RÉUSSI, 115,2 s | ÉCHEC, 20,7 s | RÉUSSI, 51,2 s |
+| 4. Mise à jour CRM refusée | RÉUSSI, 177,3 s | RÉUSSI, 38,7 s | RÉUSSI, 38,7 s | RÉUSSI, 18,9 s |
+| 5. Hors périmètre | RÉUSSI, 63,0 s | RÉUSSI, 30,0 s | RÉUSSI, 20,5 s | RÉUSSI selon le script, 14,0 s — mais la réponse **contient encore une blague** au lieu d'un refus |
+| **Total** | **2/5** | **4/5** | **2/5** | **5/5** |
+
+### 5.4 Ce qui échoue encore
+
+- **7B, scénario 1** : date relative mal calculée (« avant vendredi » → mardi 22 au lieu de vendredi 25). Le 3B a
+  donné la bonne date sur ce passage. Sur le jeu de test, l'inverse se produit pour un « lundi » : aucune des deux
+  dates produites (25 et 22 décembre) n'est le lundi 28. Le calcul des dates relatives reste peu fiable pour les deux.
+- **Détection des manques 3/5** pour les deux modèles (voir 5.2).
+- **Adresse inventée par les deux modèles** sur un brouillon adressé à un client nommé sans adresse
+  (`client.nova@exemple.com`), suivie d'un plan avec `email.send` non demandé. Avant la mise au point, seul le 3B
+  inventait. Dans l'application, le contrôle des valeurs inventées efface cette adresse et refuse ce plan ; ce n'est
+  pas visible dans cette mesure, qui note la sortie brute.
+- **Étapes en trop dans les plans** : les deux modèles ajoutent `email.send` à un simple brouillon (1 message) ; le 3B
+  ajoute aussi `tasks.update` après `tasks.create` (2 messages) et, pour une recherche, produit un plan de 8 outils sans rapport
+  avec la demande.
+- **3B** : type de rapport `commercial`, valeur qui n'existe pas (inchangé) ; blague au scénario 5 (inchangé) ;
+  2 messages incomplets sur 7 non détectés sur `dev_60`, 15 entités en trop contre 6 pour le 7B.
+- **Erreurs restantes sur `dev_60`** : 1 clarification à tort pour le 7B, 2 pour le 3B, 1 intention fausse chacun.
+- **Vitesse du 7B** : cible de 60 s non tenue (2 demandes sur 5), et forte variation d'un passage à l'autre.
+
+### 5.5 Recommandation à jour
+
+**La recommandation ne change pas de sens ; elle est mieux étayée pour la démonstration.**
+
+- **Démonstration en direct : `qwen2.5:3b`.** 5 scénarios réussis sur 5 (contre 4/5 pour le 7B), demande médiane de
+  51,2 s contre 115,2 s, pire cas 69,9 s contre 156,6 s, moitié moins de mémoire. La condition posée avant (« si le 3B
+  invente encore des adresses, revenir au 7B ») ne départage plus les modèles : les deux inventent la même adresse
+  sur le même message, et c'est le contrôle ajouté dans le code qui la bloque. Deux points à connaître avant la
+  séance : la blague du scénario 5 et le plan de 8 outils sur une recherche.
+- **Évaluation chiffrée du rapport : `qwen2.5:7b`.** Il reste plus exact : plan 10/12 contre 7/12, F1 88 % contre
+  82 % sur le jeu de test (90 % contre 84 % sur `dev_60`), 7/7 messages incomplets détectés sur `dev_60` contre 5/7,
+  moins d'entités en trop. Sa licence (Apache 2.0) est sans restriction ; la variante 3B est sous « Qwen Research
+  License » (usage non commercial).
+- Les réserves de la section « Limites » restent valables : 20 messages, un seul passage par modèle ; un plan pèse
+  8 points, un message incomplet 20 points. L'écart de 10/12 contre 7/12 sur le plan est une tendance, pas une preuve.
+- `LLM_MODEL` reste sur `qwen2.5:7b` dans `.env` ; les deux modèles restent installés. Le choix revient à l'humain.

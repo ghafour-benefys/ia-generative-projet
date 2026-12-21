@@ -104,7 +104,21 @@ API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s
 - `.env` reste sur `qwen2.5:7b` tant que l'humain n'a pas choisi. Aucun prompt modifié.
 - Vérification : `.venv\Scripts\python scripts\compare_models.py qwen2.5:7b qwen2.5:3b` (environ 40 minutes).
 
+## Mise au point puis nouvelle comparaison (2026-12-21) : FAIT, décision en attente de l'humain
+- Étape 1 : `eval/subset_20.jsonl` = jeu de test tenu à l'écart ; `eval/dev_60.jsonl` = seul jeu de mise au point.
+- Étapes 2-3 : cause trouvée (ordre des champs de `Entities` en sortie contrainte) et corrigée ; clarifications à
+  tort sur `dev_60` (7B) : 31/48 → 1/48 ; messages incomplets clarifiés : 5/7 → 7/7.
+- Étape 4 : contrôle des valeurs inventées (`app/agents/grounding.py`, événement `invented_value_rejected`).
+- Étape 5 : `keep_alive`, plafond de jetons, `reasoning` retiré, résumé par modèle de phrase.
+- Étape 6 : comparaison relancée ; section 5 de `docs/COMPARAISON_MODELES.md`. Scénarios réussis : 7B 2/5 → 4/5,
+  3B 2/5 → 5/5. Jeu de test : F1 88 % (7B) et 82 % (3B) ; détection des manques en recul à 3/5 pour les deux.
+- `.env` reste sur `qwen2.5:7b` ; les deux modèles restent installés.
+- Vérification : `.venv\Scripts\python -m pytest` (208 tests, FakeLLM) ;
+  `.venv\Scripts\python scripts\compare_models.py qwen2.5:7b qwen2.5:3b` (environ 30 minutes).
+
 ## À FAIRE ENSUITE (proposé, non commencé)
-- Corriger le prompt du routeur : champ `description` non extrait (8 messages complets sur 12 jugés incomplets),
-  périodes relatives non converties ; puis relancer la comparaison.
+- Choix du modèle par l'humain.
+- Détection des manques (3/5 sur le jeu de test) : refuser comme adresse une valeur sans « @ » ; à décider par
+  l'humain, puis à mesurer sur un nouveau jeu de test.
+- Dates relatives (« avant vendredi », « lundi ») : les calculer dans le code plutôt que par le modèle.
 - Faire valider les annotations de `eval/dataset.jsonl` par l'équipe.
