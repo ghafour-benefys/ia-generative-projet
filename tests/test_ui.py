@@ -68,4 +68,4 @@ def test_journal_affiche_la_chronologie(api_client):
     at.text_input[0].set_value(request_id).run()
     assert not at.exception and not at.error
     assert at.metric[0].label == "Durée moyenne des appels au LLM"
-    assert len(at.expander) == 6
+    assert len(at.expander) == 5

@@ -164,7 +164,7 @@ def test_audit_d_une_demande(client):
     request_id = _post(client, "Crée une tâche : appeler Atlas")
     events = client.get("/audit", params={"request_id": request_id}).json()
     assert [e["event"] for e in events] == ["llm_call", "llm_call", "plan_created", "tool_called",
-                                            "llm_call", "answer_sent"]
+                                            "answer_sent"]
     assert events[0]["actor"] == "router" and events[0]["duration_ms"] is not None
     assert client.get("/audit").status_code == 422
     assert client.get("/audit", params={"request_id": "autre"}).json() == []

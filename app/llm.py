@@ -11,6 +11,10 @@ from app.config import get_settings
 
 T = TypeVar("T", bound=BaseModel)
 EventLogger = Callable[[str, dict, int], None]
+# Plafond de jetons générés par agent, identifié par le schéma de sa sortie.
+MAX_OUTPUT_TOKENS = {"Intent": 300, "ClarificationQuestion": 120, "Plan": 800,
+                     "FinalAnswer": 300, "EmailContent": 1000, "ReportCommentary": 400}
+DEFAULT_MAX_OUTPUT_TOKENS = 600
 
 
 class LLMOutputError(Exception):
@@ -38,16 +42,23 @@ class OllamaClient:
         settings = get_settings()
         self._model = settings.llm_model
         self._num_ctx = settings.llm_num_ctx
+        self._keep_alive = settings.llm_keep_alive
         self._client = ollama.Client(host=settings.ollama_url, timeout=settings.llm_timeout_s)
 
     def chat(self, messages: list[dict], schema: dict) -> str:
-        """Appelle `/api/chat` avec `format` = schéma JSON et température 0."""
+        """Appelle `/api/chat` avec `format` = schéma JSON et température 0.
+
+        `keep_alive` garde le modèle en mémoire entre deux demandes (défaut d'Ollama : 5 minutes).
+        """
         try:
             response = self._client.chat(
                 model=self._model,
                 messages=messages,
                 format=schema,
-                options={"temperature": 0, "num_ctx": self._num_ctx},
+                options={"temperature": 0, "num_ctx": self._num_ctx,
+                         "num_predict": MAX_OUTPUT_TOKENS.get(schema.get("title", ""),
+                                                              DEFAULT_MAX_OUTPUT_TOKENS)},
+                keep_alive=self._keep_alive,
             )
         except (ollama.ResponseError, ConnectionError, OSError) as exc:
             raise LLMUnavailableError(f"Ollama indisponible : {exc}") from exc

@@ -47,7 +47,7 @@ class Intent(BaseModel):
     confidence: float = Field(ge=0, le=1)
     entities: Entities
     missing_fields: list[str] = Field(default_factory=list)
-    reasoning: str = Field(max_length=300)
+    reasoning: str = Field(default="", max_length=300)
 
 
 class Risk(str, Enum):

@@ -76,6 +76,7 @@ Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docke
 | `LLM_BACKEND` | `ollama` (modèle réel) ou `fake` (simulé) | `ollama` |
 | `OLLAMA_URL` | Adresse du service Ollama | `http://localhost:11434` |
 | `LLM_MODEL` | Nom du modèle Ollama | vide (à remplir) |
+| `LLM_KEEP_ALIVE` | Durée pendant laquelle Ollama garde le modèle en mémoire après un appel (`30m`, `2h`, `-1` = toujours) | `30m` |
 | `DATABASE_URL` | Base SQLAlchemy | `sqlite:///./data/agent.db` |
 | `DB_PASSWORD` | Mot de passe PostgreSQL (compose) | — |
 | `INTERNAL_EMAIL_DOMAIN` | Domaine interne ; tout autre domaine = risque élevé | `exemple.com` |

@@ -6,7 +6,7 @@ from app.db.requests import update_request
 from app.db.session import session_scope
 from app.llm import LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt, wrap_context
-from app.schemas import FinalAnswer, Plan
+from app.schemas import FinalAnswer, Plan, Step
 from app.state import AgentState
 
 CAPABILITIES = ("Je sais créer des tâches, mettre à jour des enregistrements, préparer ou envoyer "
@@ -37,6 +37,45 @@ def fallback_answer(plan: Plan | None, error: str | None) -> str:
     return "Bilan de votre demande — " + " ; ".join(lines) + "."
 
 
+def _done_sentence(step: Step) -> str | None:
+    """Phrase décrivant une étape réussie, d'après le résultat réel de l'outil."""
+    result = step.result or {}
+    sentences = {
+        "tasks.create": lambda: (f"La tâche « {result['title']} » a été créée (n° {result['task_id']})"
+                                 + (f", pour {result['assignee']}" if result.get("assignee") else "")
+                                 + (f", échéance le {result['due_date']}" if result.get("due_date") else "")
+                                 + "."),
+        "tasks.list": lambda: f"{result['count']} tâche(s) trouvée(s).",
+        "tasks.update": lambda: f"La tâche n° {result['task_id']} a été mise à jour.",
+        "crm.search": lambda: f"{result['count']} enregistrement(s) trouvé(s).",
+        "crm.update": lambda: f"L'enregistrement n° {result['record_id']} a été mis à jour.",
+        "email.draft": lambda: (f"Le brouillon de l'email pour {result['to']} a été enregistré "
+                                f"(n° {result['draft_id']}). Il n'a pas été envoyé."),
+        "reports.generate": lambda: (f"Le rapport n° {result['report_id']} a été généré "
+                                     f"({result['file_path']})."),
+    }
+    try:
+        return sentences[step.tool]()
+    except KeyError:
+        return None
+
+
+def template_answer(plan: Plan | None, error: str | None) -> str | None:
+    """Résumé sans appel au LLM pour un plan d'une seule étape ; `None` si non applicable."""
+    if error or plan is None or len(plan.steps) != 1:
+        return None
+    step = plan.steps[0]
+    if step.status == "done":
+        return _done_sentence(step)
+    if step.status == "rejected":
+        return (f"L'action « {step.tool} » a été refusée par le validateur : "
+                "rien n'a été modifié ni envoyé.")
+    if step.status == "failed":
+        detail = (step.result or {}).get("error", "erreur inconnue")
+        return f"L'action « {step.tool} » a échoué : {detail}"
+    return None
+
+
 def _context(state: AgentState) -> dict:
     """Contexte de confiance transmis au LLM."""
     plan, intent = state["plan"], state["intent"]
@@ -50,9 +89,10 @@ def summarizer_node(state: AgentState) -> dict:
     """Nœud du graphe : rédige `final_answer` et clôt la demande."""
     request_id, plan, error = state["request_id"], state["plan"], state["error"]
     user = f"{wrap_context(_context(state))}\n{format_history(state['raw_message'], state['history'])}"
+    answer = template_answer(plan, error)
     try:
-        answer = call_structured(load_prompt("summarizer"), user, FinalAnswer,
-                                 logger=llm_logger(request_id, "summarizer")).answer
+        answer = answer or call_structured(load_prompt("summarizer"), user, FinalAnswer,
+                                           logger=llm_logger(request_id, "summarizer")).answer
     except (LLMOutputError, LLMUnavailableError):
         answer = fallback_answer(plan, error)
     status = final_status(plan, error)

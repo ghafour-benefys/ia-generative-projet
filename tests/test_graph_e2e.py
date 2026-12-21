@@ -36,8 +36,7 @@ def test_journal_complet_de_la_demande():
     request_id = submit("Crée une tâche : commander les fournitures")
     assert events(request_id) == [
         ("router", "llm_call"), ("planner", "llm_call"), ("planner", "plan_created"),
-        ("tool:tasks.create", "tool_called"), ("summarizer", "llm_call"),
-        ("summarizer", "answer_sent")]
+        ("tool:tasks.create", "tool_called"), ("summarizer", "answer_sent")]
 
 
 def test_etat_serialise_sans_avertissement():
