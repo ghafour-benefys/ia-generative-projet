@@ -297,3 +297,72 @@ incomplets clarifiés 5/7. Le 3B n'a pas été mesuré sur `dev_60` avant mise a
 - Les réserves de la section « Limites » restent valables : 20 messages, un seul passage par modèle ; un plan pèse
   8 points, un message incomplet 20 points. L'écart de 10/12 contre 7/12 sur le plan est une tendance, pas une preuve.
 - `LLM_MODEL` reste sur `qwen2.5:7b` dans `.env` ; les deux modèles restent installés. Le choix revient à l'humain.
+
+## 6. Variation de vitesse du 7B (2026-12-22)
+
+Mesure : les 5 scénarios de démonstration, trois passages à la suite sur `qwen2.5:7b`, modèle chargé avant le premier
+passage et jamais déchargé entre les passages. Résultats bruts et relevés toutes les 10 s : `eval/resultats/variance/`.
+
+**Condition non tenue : « rien d'autre en marche ».** Le navigateur (Edge), l'éditeur, WSL et une base Oracle étaient
+ouverts ; le processeur était déjà occupé entre 61 % et 91 % sur 5 relevés avant le début, sans que la cause ait été
+identifiée. La batterie était à 10 % et en charge sur secteur.
+
+| Mesure | Passage 1 | Passage 2 | Passage 3 |
+|---|---|---|---|
+| Scénario 1 (tâche) | 137,5 s | 49,2 s | 47,9 s |
+| Scénario 2 (rapport avec clarification) | 145,5 s | 97,1 s | 95,1 s |
+| Scénario 3 (email approuvé) | 127,4 s | 99,7 s | 103,6 s |
+| Scénario 4 (mise à jour refusée) | 37,3 s | 36,8 s | 38,7 s |
+| Scénario 5 (hors périmètre) | 29,4 s | 28,8 s | 29,3 s |
+| Temps total passé dans le modèle (14 appels) | 468,5 s | 302,2 s | 305,1 s |
+| Demande médiane | 127,4 s | 49,2 s | 47,9 s |
+| Scénarios réussis | 4/5 | 4/5 | 4/5 |
+| Mémoire disponible avant → après | 930 → 559 Mo | 563 → 426 Mo | 429 → 374 Mo |
+| Fichier d'échange utilisé avant → après | 6 964 → 7 519 Mo | 7 519 → 7 478 Mo | 7 478 → 7 453 Mo |
+| Pages lues sur disque par seconde (médiane / moyenne) | 475 / 4 962 | 757 / 3 547 | 1 593 / 6 262 |
+| Fréquence du processeur, % du maximum (moyenne / minimum) | 88 / 79 | 80 / 74 | 81 / 78 |
+| Occupation du processeur (moyenne) | 95 % | 95 % | 95 % |
+| Modèle déchargé avant le passage | non | non | non |
+| Mémoire du processus du modèle (minimum / maximum) | 3 001 / 4 574 Mo | 4 036 / 4 452 Mo | 4 300 / 4 413 Mo |
+
+Le système échangeait avec le disque pendant les trois passages (mémoire disponible sous 1 Go, 7 à 8 Go dans le
+fichier d'échange). La température du processeur n'a pas pu être lue (`MSAcpi_ThermalZoneTemperature` : accès refusé
+sans droits d'administrateur) ; la fréquence, elle, est lisible et baisse sous charge prolongée (98 % au repos, 76 % en
+moyenne pendant les 44 minutes de `dev_60`).
+
+### Cause
+
+**La première lecture du prompt de chaque agent après le chargement du modèle.** Ollama garde en cache le début
+déjà lu d'un prompt ; tant que le modèle reste chargé, les appels suivants avec le même prompt système ne le relisent
+pas. « Modèle chargé » ne veut donc pas dire « prompts lus ».
+
+Ce qui l'établit :
+
+- Dans le passage 1, seuls 5 appels sur 14 sont lents, et ce sont exactement les premiers appels de chacun des 5
+  prompts (routeur 57,8 s contre 17,4 s au passage 2 ; planificateur 78,5 s contre 30,3 s ; clarification 27,5 s
+  contre 9,8 s ; rapport 50,9 s contre 14,6 s ; résumé 61,8 s contre 27,6 s). Les 9 autres appels ont la même durée
+  dans les trois passages. Ces 5 appels expliquent 177 s ; l'écart entre les passages 1 et 2 est de 166 s.
+- Mesure directe, modèle 7B tout juste chargé, prompts du routeur et du planificateur envoyés en alternance :
+
+  | Appel | Jetons du prompt | Lecture du prompt |
+  |---|---|---|
+  | routeur, 1re fois | 899 | 46,5 s |
+  | planificateur, 1re fois | 858 | 43,7 s |
+  | routeur, 2e et 3e fois | 899 | 0,2 s |
+  | planificateur, 2e et 3e fois | 858 | 0,2 s |
+
+- L'échange avec le disque et la baisse de fréquence ne l'expliquent pas : ils sont aussi forts ou plus forts dans les
+  passages 2 et 3, qui sont les plus rapides, et ces deux passages diffèrent de 1 % (302,2 s et 305,1 s).
+
+Cela concorde avec l'écart relevé en section 5 (médiane de 47,2 s dans la série de vitesse, 115,2 s dans la
+comparaison) : la comparaison charge chaque modèle juste avant ses scénarios, donc tous les prompts y sont lus pour la
+première fois. Ce rapprochement est une déduction ; les deux anciennes séries n'ont pas été relancées.
+
+### Chiffres à retenir pour le 7B sur cette machine
+
+- Prompts déjà lus : demande médiane de 48 à 49 s, 302 à 305 s de modèle pour les 5 scénarios.
+- Première demande après un chargement : 127 s de médiane, 469 s pour les 5 scénarios.
+- Le fonctionnement courant est le premier cas, à condition de garder le modèle chargé (`LLM_KEEP_ALIVE`) et de lancer
+  `scripts/warm_up.py`, qui lit maintenant une fois le prompt de chaque agent.
+- Non mesuré : l'effet propre de la mémoire saturée. Machine dégagée (plus de 5 Go disponibles), les durées peuvent
+  être plus basses ; aucune mesure ne le montre ici.
