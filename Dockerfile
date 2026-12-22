@@ -12,6 +12,8 @@ RUN pip install .
 
 COPY ui ./ui
 COPY eval ./eval
+COPY scripts ./scripts
+COPY .streamlit ./.streamlit
 
 EXPOSE 8000 8501
 

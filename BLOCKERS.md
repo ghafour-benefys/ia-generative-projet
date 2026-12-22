@@ -34,3 +34,34 @@
 - Résolution (2026-12-21) : PC branché sur secteur et maintenu éveillé ; la 4e exécution de `ollama pull qwen2.5:7b`
   (la 3e avait été arrêtée à la demande de l'humain) s'est terminée en 28 minutes à 3–5 Mo/s. B2 est levé du même coup :
   Ollama 0.40.24 et `qwen2.5:7b` sont installés, premiers résultats dans `docs/RESULTATS_PHASE1.md`.
+
+## B4 — Vrai modèle dans le conteneur `ollama` : non essayé (OUVERT, 2026-12-22)
+- Ce qui est vérifié : `docker compose config`, `build`, `up -d` (quatre services `Up`), `/health`, une demande
+  soumise par l'API puis approuvée, lignes présentes dans PostgreSQL, reprise d'une demande en attente après
+  redémarrage du conteneur `api`, conteneur `ollama` joint par l'API (`http://ollama:11434`, version 0.40.25, aucun
+  modèle dedans), `scripts/seed_demo.py` dans le conteneur. Le tout avec `LLM_BACKEND=fake`, dans un clone propre
+  du dépôt (décision 78). L'image `ollama/ollama` (3,3 Go) est restée sur la machine ; la pile de test a été retirée.
+- Ce qui ne l'est pas : un vrai modèle exécuté **dans** le conteneur `ollama`. Raisons : le modèle doit être
+  retéléchargé dans le volume Docker (1,9 Go pour `qwen2.5:3b`, 4,7 Go pour `qwen2.5:7b`, à environ 1,3 Mo/s
+  ce jour-là), et la machine virtuelle de Docker Desktop est limitée à 7,7 Go de mémoire sur ce poste : le 7B
+  (4,6 Go mesurés) y serait à l'étroit, et Docker ouvert pénalise les mesures faites avec l'Ollama de Windows.
+- Aucune tentative échouée : c'est un essai non lancé, pas une panne.
+- Commandes à lancer par l'humain, dans le dossier du projet, et résultat attendu de chacune :
+
+| # | Commande | Résultat attendu |
+|---|---|---|
+| 1 | Dans `.env` : `LLM_BACKEND=ollama`, `LLM_MODEL=qwen2.5:3b`, `OLLAMA_PORT=11435` (11434 est pris par l'Ollama de Windows), `UI_PORT=8601` si 8501 est encore pris par un autre projet | — |
+| 2 | `docker compose config --quiet` | n'affiche rien, code de sortie 0 |
+| 3 | `docker compose up -d --build` | quatre lignes `Started` ou `Running` : `ollama`, `db` (puis `Healthy`), `api`, `ui` |
+| 4 | `docker compose ps` | quatre services à l'état `Up` ; `db` marqué `(healthy)` |
+| 5 | `docker compose exec ollama ollama pull qwen2.5:3b` | se termine par `success` (environ 25 minutes à 1,3 Mo/s) |
+| 6 | `docker compose exec ollama ollama list` | une ligne `qwen2.5:3b` |
+| 7 | `curl http://localhost:8000/health` | `{"api":"ok","db":"ok","llm":"ok"}` |
+| 8 | Ouvrir <http://localhost:8501> (ou 8601), page Assistant, taper `Crée une tâche pour Sara : relancer le client Atlas avant vendredi` | après une à deux minutes la première fois : statut « terminée », étape `tasks.create` cochée |
+| 9 | `docker compose exec db psql -U agent -d agent -c "select title, assignee, due_date from tasks;"` | une ligne : la tâche, responsable Sara, échéance le prochain vendredi |
+| 10 | `docker compose down` | les quatre conteneurs sont retirés ; les données restent dans les volumes |
+
+- Si l'étape 3 affiche `port is already allocated` : changer le port indiqué dans `.env` (`API_PORT`, `UI_PORT`,
+  `OLLAMA_PORT`) et relancer.
+- Si l'étape 7 répond `"llm":"unavailable"` : le modèle n'est pas encore téléchargé (étape 5) ou `LLM_MODEL` ne porte
+  pas le même nom que dans `ollama list`.

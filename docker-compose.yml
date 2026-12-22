@@ -2,7 +2,8 @@ services:
   ollama:
     image: ollama/ollama
     volumes: ["ollama:/root/.ollama"]
-    ports: ["11434:11434"]
+    # Port de l'hôte modifiable : OLLAMA_PORT=11435 si un Ollama tourne déjà sur la machine.
+    ports: ["${OLLAMA_PORT:-11434}:11434"]
     # Machine avec GPU NVIDIA : décommenter la réservation ci-dessous.
     # deploy:
     #   resources:
@@ -30,6 +31,9 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     env_file: .env
     environment:
+      # Adresses internes au réseau des conteneurs : elles priment sur celles de .env.
+      DATABASE_URL: postgresql+psycopg://agent:${DB_PASSWORD}@db:5432/agent
+      OLLAMA_URL: http://ollama:11434
       REPORTS_DIR: /srv/data/reports
     volumes: ["reports:/srv/data/reports"]
     depends_on:
@@ -37,7 +41,7 @@ services:
         condition: service_healthy
       ollama:
         condition: service_started
-    ports: ["8000:8000"]
+    ports: ["${API_PORT:-8000}:8000"]
 
   ui:
     build: .
@@ -46,7 +50,7 @@ services:
       API_URL: http://api:8000
       VALIDATOR_TOKEN: ${VALIDATOR_TOKEN:-}
     depends_on: [api]
-    ports: ["8501:8501"]
+    ports: ["${UI_PORT:-8501}:8501"]
 
 volumes:
   ollama:

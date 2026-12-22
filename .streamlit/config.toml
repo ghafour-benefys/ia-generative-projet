@@ -1,0 +1,5 @@
+# Réglages de l'interface. Aucune donnée ne quitte la machine :
+# pas de statistiques d'usage envoyées, pas de recherche de l'adresse publique au démarrage.
+[browser]
+gatherUsageStats = false
+serverAddress = "localhost"

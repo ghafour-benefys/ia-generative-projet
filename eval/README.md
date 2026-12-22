@@ -4,7 +4,11 @@
 de code. Le document d'architecture (18.1) exige qu'elles soient validées par l'équipe, pas par un modèle.
 
 - 80 messages : 60 complets (6 intentions), 12 volontairement incomplets (15 %), 8 hors périmètre (10 %).
-- Dates relatives notées `RELATIVE:<expression>` : l'évaluation vérifie seulement qu'une date est extraite.
+- Dates relatives notées `RELATIVE:<expression>` : l'évaluation vérifie seulement qu'une date est extraite
+  (la date elle-même est calculée par `app/dates.py`, testé à part jour par jour).
+- Destinataire nommé sans adresse : le code le cherche dans les contacts. Quand il le trouve, la demande est
+  complète et `crm.search` est retiré du plan attendu ; un message annoté « incomplet » pour cette seule raison
+  est alors compté comme non détecté (2 messages de `dataset.jsonl` sont dans ce cas).
 - Lancer : `python eval/run_eval.py [jeu.jsonl] [--model NOM] [--json sortie.json] [--limit N]`
   (backend choisi par `LLM_BACKEND`, `fake` ou `ollama` ; modèle : `--model`, sinon `EVAL_MODEL`).
 - Le routeur est noté sur deux colonnes : sortie brute du modèle, puis sortie après les contrôles de

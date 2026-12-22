@@ -53,9 +53,9 @@ seulement qu'une date a été extraite, pas que c'est la bonne.
 
 | Intention | Champs obligatoires | Nom à écrire dans `missing_fields` si absent |
 |---|---|---|
-| `creer_tache` | `title` | `title` |
+| `creer_tache` | `title` ; et une échéance compréhensible **si** le message en exprime une (convention 3) | `title`, `due_date` |
 | `maj_enregistrement` | `record_type`, `record_id`, `fields_to_update` | le ou les champs absents |
-| `preparer_email` | (`recipient_email` ou `customer`) et `description` | `recipient_email` et/ou `description` |
+| `preparer_email` | `recipient_email` et `description` (voir la convention 1 pour un destinataire nommé sans adresse) | `recipient_email` et/ou `description` |
 | `envoyer_email` | `recipient_email` et `description` | `recipient_email` et/ou `description` |
 | `generer_rapport` | `report_type`, `period_start`, `period_end` | le ou les champs absents |
 | `rechercher` | au moins un parmi `description`, `customer`, `assignee`, `record_type` | `description` |
@@ -67,23 +67,33 @@ seulement qu'une date a été extraite, pas que c'est la bonne.
 |---|---|
 | `creer_tache` | `tasks.create` |
 | `maj_enregistrement` | `crm.update` (contact) ou `tasks.update` (tâche) ; éventuellement précédé de `crm.search` si l'identifiant doit être retrouvé |
-| `preparer_email` | `email.draft` ; ou `crm.search` puis `email.draft` quand le destinataire est un client nommé sans adresse |
-| `envoyer_email` | `email.draft` puis `email.send` |
+| `preparer_email` | `email.draft` (écrire `crm.search` puis `email.draft` reste accepté quand le destinataire est nommé sans adresse : l'évaluation retire `crm.search` si le code a trouvé l'adresse lui-même) |
+| `envoyer_email` | `email.draft` puis `email.send` (même remarque pour `crm.search` en tête) |
 | `generer_rapport` | `reports.generate` |
 | `rechercher` | `crm.search` (contacts, clients) ou `tasks.list` (tâches) |
 | `autre` | aucun |
 
-## Deux conventions à connaître avant d'annoter
+## Quatre conventions à connaître avant d'annoter
 
-1. **Prénom sans adresse.** Depuis le 2026-12-22, quand un message d'envoi donne seulement un nom ou un prénom,
-   l'application cherche ce nom dans les contacts. S'il désigne **un seul** contact, l'adresse est retrouvée et la
+1. **Destinataire nommé sans adresse** (prénom, nom, client ou société), pour un brouillon comme pour un envoi.
+   Depuis le 2026-12-22, l'application cherche ce nom dans les contacts. S'il désigne **un seul** contact, l'adresse est retrouvée et la
    demande est traitée comme complète ; s'il n'en désigne aucun ou plusieurs, l'application pose une question.
    Contacts de la base de démonstration : Sara Benali, Karim Haddad, Claire Dupont (Atlas), Marc Lefèvre (Nova),
    Julie Moreau (Orion). Annoter en conséquence : destinataire connu et unique → demande **complète**, sans
    `recipient_email` dans `entities` (l'adresse n'est pas dans le message) ; destinataire inconnu → `recipient_email`
    dans `missing_fields`. L'équipe peut décider l'inverse, mais doit alors le dire avant la mesure.
-2. **Client nommé sans adresse** pour un brouillon : la demande est complète (`customer` suffit) et le plan attendu
-   est `crm.search` puis `email.draft`.
+2. **Le nom du client seul ne suffit plus** pour un brouillon (règle du 2026-12-22, qui remplace l'ancienne
+   convention « `customer` suffit ») : c'est la convention 1 qui s'applique. Client unique dans les contacts →
+   demande complète, plan `email.draft` ; client inconnu ou désignant plusieurs contacts → `recipient_email` dans
+   `missing_fields`, pas de plan.
+3. **Dates relatives.** Le code calcule la date à partir de l'expression : un nom de jour désigne sa prochaine
+   occurrence (aujourd'hui exclu), « avant X » donne X. Annoter `RELATIVE:<expression>` comme avant. Si l'échéance
+   d'une tâche est exprimée d'une façon que l'on ne peut pas dater (une expression vague, sans jour ni date),
+   l'application pose la question : annoter alors `due_date` dans `missing_fields` et un plan vide. Une tâche sans
+   aucune échéance reste complète.
+4. **Taille des plans.** Une demande ne produit qu'une tâche, un email ou un rapport : au plus 1 étape pour
+   `creer_tache` et `generer_rapport`, 2 pour `preparer_email` et `rechercher`, 3 pour `envoyer_email`, 6 pour
+   `maj_enregistrement`. Ne pas annoter de plan plus long.
 
 ## Nombre de messages demandé
 
