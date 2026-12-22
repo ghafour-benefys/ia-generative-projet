@@ -1,6 +1,6 @@
 """Compare plusieurs modèles Ollama sur les mêmes entrées, avec le même code.
 
-Usage : `python scripts/compare_models.py MODELE [MODELE ...] [--subset eval/subset_20.jsonl]
+Usage : `python scripts/compare_models.py MODELE [MODELE ...] [--subset eval/subset_20_vu.jsonl]
         [--limit N] [--out dossier]`
 
 Pour chaque modèle, l'un après l'autre : déchargement des modèles en mémoire, requête
@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SUBSET = ROOT / "eval" / "subset_20.jsonl"
+SUBSET = ROOT / "eval" / "subset_20_vu.jsonl"
 MODEL_PROCESSES = ("ollama", "llama")
 EXHAUSTED_ATTEMPT = 3
 

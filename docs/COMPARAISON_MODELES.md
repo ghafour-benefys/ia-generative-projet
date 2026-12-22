@@ -366,3 +366,56 @@ première fois. Ce rapprochement est une déduction ; les deux anciennes séries
   `scripts/warm_up.py`, qui lit maintenant une fois le prompt de chaque agent.
 - Non mesuré : l'effet propre de la mémoire saturée. Machine dégagée (plus de 5 Go disponibles), les durées peuvent
   être plus basses ; aucune mesure ne le montre ici.
+
+## 7. Règles de code (valeurs et plan) vérifiées sur `dev_60` (2026-12-22)
+
+**`eval/subset_20.jsonl` est renommé `eval/subset_20_vu.jsonl`.** Ses résultats message par message ont été lus
+pendant la mise au point : ce n'est plus un jeu de test propre. Il n'a pas été relancé pour vérifier les règles
+ci-dessous, et **tout résultat obtenu sur lui après le 2026-12-21 est indicatif seulement**. Le jeu de test final sera
+`eval/test_final.jsonl`, écrit par l'équipe (format : `eval/GABARIT_TEST_FINAL.md`) ; il n'existe pas encore.
+
+`eval/run_eval.py` donne maintenant deux colonnes pour le routeur : la sortie brute du modèle, et la sortie après
+les contrôles de l'application (c'est ce que voit l'utilisateur). Le plan est noté à part. Résultats bruts :
+`eval/resultats/validation/`. Un seul passage par modèle.
+
+| Mesure sur `dev_60` (60 messages) | 7B brut | 7B après contrôles | 3B brut | 3B après contrôles |
+|---|---|---|---|---|
+| Intention juste | 59/60 | 59/60 | 59/60 | 59/60 |
+| F1 des entités | 90,2 % | 91,4 % | 85,2 % | 86,3 % |
+| Entités en trop | 6 | 3 | 13 | 10 |
+| Messages incomplets détectés | 7/7 | 7/7 | 5/7 | 5/7 |
+| Clarifications comptées à tort | 0/48 | 3/48 | 2/48 | 5/48 |
+| Prénom résolu par les contacts | – | 0 | – | 0 |
+
+| Plan (noté à part) | 7B | 3B |
+|---|---|---|
+| Demandes transmises au planificateur | 44 | 43 |
+| Premier plan du modèle correct | 40/44 | 28/43 |
+| Plan retenu correct | 42/44 (95,5 %) | 30/43 (69,8 %) |
+| Premiers plans refusés par le code | 5 | 15 |
+| Demandes en échec après une replanification | 1 | 11 |
+| Plan correct de bout en bout (sur 48 messages complets) | 42/48 | 30/48 |
+
+Lecture :
+
+- **Détection des messages incomplets : inchangée**, 7/7 pour le 7B et 5/7 pour le 3B, avant comme après. Les deux
+  messages manqués par le 3B reçoivent une valeur plausible mais inventée (un titre « Ajouter une tâche », un type de
+  rapport `taches`) : aucune règle de format ne peut la reconnaître.
+- **Les 3 clarifications « à tort » ajoutées par les contrôles sont les 3 mêmes messages pour les deux modèles** : un
+  email à préparer pour un client nommé sans adresse. Le modèle y met une adresse inventée
+  (`client.atlas@exemple.com`) ou le nom du client ; le contrôle l'efface et l'application pose la question. Le jeu
+  annoté attend à la place une recherche du client dans le CRM, d'où le décompte « à tort ». Demander est plus prudent
+  qu'écrire à une adresse inventée, mais ce n'est pas le comportement attendu par l'annotation.
+- **Ce que `dev_60` ne montre pas.** La règle de format n'a joué qu'une fois (7B, « Nova » mis comme adresse) ; les
+  autres adresses effacées l'ont été par le contrôle des valeurs inventées, qui existait déjà. Aucun message de
+  `dev_60` ne donne un prénom seul comme destinataire et aucun modèle n'y a produit le texte « null » : la résolution
+  par les contacts et le rejet des valeurs vides ne sont couverts que par les tests automatiques. La preuve sur des
+  messages réels attend `eval/test_final.jsonl`.
+- **Plans, 7B** : les 4 `email.send` ajoutés à un simple brouillon sont refusés ; la replanification donne le bon plan
+  3 fois, et une fois un plan permis avec un `crm.get` inutile. Le seul échec vient du contrôle des valeurs inventées,
+  qui refuse la recherche `societe:Nova` alors que « Nova » figure dans la demande (faux positif).
+- **Plans, 3B** : 13 premiers plans sortent de la table (6 `tasks.update` après `tasks.create`, 4 `email.send` sur un
+  brouillon, 3 autres) ; le 3B répète la même faute à la replanification dans 9 cas, et la demande échoue alors avec un
+  message clair au lieu d'exécuter l'étape en trop. Conséquence pratique : avec le 3B, 4 demandes de brouillon sur 5
+  échouent. Un plan de 4 `tasks.list` aux arguments différents n'est arrêté par aucune règle.
+- Pas de comparaison « avant » pour le plan sur `dev_60` : il n'y était pas mesuré.

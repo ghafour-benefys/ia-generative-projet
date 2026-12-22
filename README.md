@@ -199,8 +199,12 @@ n'est envoyé et aucun service externe n'est appelé.
 
 ```bash
 LLM_BACKEND=fake   python eval/run_eval.py     # vérifie la chaîne d'évaluation
-LLM_BACKEND=ollama LLM_MODEL=<modèle> python eval/run_eval.py
+LLM_BACKEND=ollama python eval/run_eval.py eval/dev_60.jsonl --model <modèle>
 ```
+
+Sans `--model`, l'évaluation utilise `EVAL_MODEL` ; la démonstration utilise `DEMO_MODEL`
+(voir [docs/DEMO.md](docs/DEMO.md) et `DECISIONS.md`, décision 56). Le routeur est noté deux fois, sortie brute
+et sortie après les contrôles de l'application ; le plan est noté à part.
 
 `eval/dataset.jsonl` contient 80 messages annotés (15 % incomplets, 10 % hors périmètre).
 **Ces annotations ont été rédigées par l'agent de code et restent à valider par l'équipe**
