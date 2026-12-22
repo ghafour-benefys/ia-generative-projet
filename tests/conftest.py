@@ -37,3 +37,15 @@ def _close_graphs():
     from app.graph import close_graphs
 
     close_graphs()
+
+
+@pytest.fixture
+def plan_tous_outils(monkeypatch):
+    """Lève la table des outils permis par intention, pour les tests d'exécution du graphe
+    qui scriptent un plan mêlant plusieurs domaines (la table a ses propres tests)."""
+    import app.tools  # noqa: F401
+    from app.agents import plan_policy
+    from app.tools.base import REGISTRY
+
+    monkeypatch.setattr(plan_policy, "ALLOWED_TOOLS",
+                        {intent: frozenset(REGISTRY) for intent in plan_policy.ALLOWED_TOOLS})

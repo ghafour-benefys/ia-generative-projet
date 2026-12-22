@@ -59,3 +59,31 @@
 | 55 | Défauts vus sur le jeu de test et **non corrigés** : détection des manques à 3/5 (champ rempli par une valeur qui n'est pas une adresse ou un objet) ; `email_is_grounded` accepte un prénom présent dans le message à la place d'une adresse. | Corriger après avoir vu les résultats du jeu de test reviendrait à régler sur ce jeu ; la décision revient à l'humain. |
 | 56 | **Décision de l'humain (2026-12-22)** : `qwen2.5:3b` pour la démonstration en direct, `qwen2.5:7b` pour l'évaluation chiffrée du rapport. Variables `DEMO_MODEL` et `EVAL_MODEL` ajoutées à `.env.example` ; l'application lit toujours `LLM_MODEL` (y recopier le modèle voulu), `eval/run_eval.py` prend `EVAL_MODEL` par défaut et l'échauffement de démonstration `DEMO_MODEL`. | Mesures de `docs/COMPARAISON_MODELES.md` (section 5) : le 3B réussit 5 scénarios sur 5 contre 4 pour le 7B, avec une demande médiane de 51,2 s contre 115,2 s et deux fois moins de mémoire (2,3 Go contre 4,6 Go) ; le 7B reste plus exact (plan 10/12 contre 7/12, F1 des entités 88 % contre 82 %, 7/7 messages incomplets détectés sur `dev_60` contre 5/7). **Limite de licence** : `qwen2.5:3b` est sous « Qwen Research License », usage **non commercial** uniquement ; `qwen2.5:7b` est sous Apache 2.0, sans restriction. Le 3B convient à une démonstration d'école, pas à un usage commercial du projet. |
 | 57 | Validation des valeurs du routeur (`app/agents/validation.py`), appliquée avant le contrôle des valeurs inventées et avant le calcul des champs manquants (`check_intent` dans `app/agents/router.py`) : (1) `recipient_email` doit avoir la forme d'une adresse ; (2) les valeurs « null », « none », « n/a », « unknown », « inconnu », vides ou faites d'espaces sont refusées dans tous les champs, sans tenir compte de la casse, y compris dans `fields_to_update` ; (3) la valeur refusée est effacée et les champs manquants sont recalculés ; (4) un nom ou un prénom mis à la place d'une adresse est remplacé par l'adresse du contact s'il n'en désigne qu'un seul, sinon le champ est effacé ; (5) chaque rejet est journalisé avec l'événement `invalid_value_rejected` (champ, valeur, motif, adresse retrouvée). | Demandé par l'humain ; fonctionnalité absente du document d'architecture. **Écart à signaler sur la règle 3** : le champ effacé n'est signalé manquant que s'il est obligatoire pour l'intention (même choix qu'en 52 b). Raison : un « null » écrit par le modèle dans un champ facultatif que l'utilisateur n'a jamais évoqué (responsable d'une tâche, client) déclencherait sinon une question inutile sur une demande complète, c'est-à-dire l'erreur corrigée à l'étape précédente. Conséquence pour la règle 4 : avec `envoyer_email`, un prénom inconnu ou ambigu donne toujours une question ; avec `preparer_email`, il n'y a pas de question si un client est nommé (l'adresse est alors cherchée par `crm.search`). |
+| 58 | Règles de forme du plan (`app/agents/plan_policy.py`), appliquées par le planificateur après la validation des arguments : (1) table des outils permis par intention, ci-dessous ; (2) un plan hors table est refusé et replanifié une fois avec le motif, puis la demande échoue avec le message « Plan invalide après une replanification : étape N : l'outil « X » n'est pas permis pour une demande « Y » (outils permis : …) » ; (3) **6 étapes au plus** par plan ; (4) deux étapes de même outil et mêmes arguments sont refusées. | Demandé par l'humain. Table tirée des intentions de la section 5 et du catalogue de la section 9.2 — voir le détail sous ce tableau. |
+| 59 | Trois tests d'exécution du graphe scriptent un plan qui mêle des outils de plusieurs domaines sous une seule intention (`test_refus_annule_les_etapes_dependantes`, `test_echec_d_outil_annule_les_dependantes_et_poursuit_les_independantes`, `test_plan_traverse_les_quatre_agents`). Ils reçoivent la fixture `plan_tous_outils`, qui lève la table pour eux seuls ; leurs plans et leurs vérifications sont inchangés. | Ces tests portent sur l'exécution (refus, échec d'outil, passage par les quatre agents), pas sur le planificateur. La table a ses propres tests (`tests/agents/test_plan_policy.py`). |
+
+### Table des outils permis par intention (décision 58)
+
+| Intention | Outils permis | Outils exclus notables |
+|---|---|---|
+| `creer_tache` | `tasks.create` | `tasks.update`, `email.*`, `crm.*` |
+| `maj_enregistrement` | `crm.update`, `crm.delete`, `tasks.update`, `tasks.delete`, et en lecture `crm.search`, `crm.get`, `tasks.list` | `tasks.create`, `email.*`, `reports.generate` |
+| `preparer_email` | `email.draft`, et en lecture `crm.search`, `crm.get` | **`email.send`** |
+| `envoyer_email` | `email.draft`, `email.send`, et en lecture `crm.search`, `crm.get` | `tasks.*`, `reports.generate` |
+| `generer_rapport` | `reports.generate` | tout le reste (l'agent rapports lit lui-même les données) |
+| `rechercher` | `crm.search`, `crm.get`, `tasks.list` | tout outil qui écrit |
+| `autre` | aucun (le planificateur n'est pas appelé) | tous |
+
+Points à valider par l'humain :
+
+- **Suppressions.** Le document ne définit aucune intention « supprimer », mais son catalogue contient `tasks.delete`
+  et `crm.delete`. Ils sont rangés sous `maj_enregistrement` pour ne pas rendre inaccessibles deux outils existants ;
+  ils restent à risque élevé, donc soumis à approbation. Les retirer de la table les interdirait complètement.
+- **Lecture préalable.** `crm.search` / `crm.get` sont permis pour les emails et les mises à jour, car il faut parfois
+  retrouver l'adresse ou l'identifiant d'un client nommé (plan `crm.search` puis `email.draft`, présent dans le jeu
+  annoté).
+- **Plafond de 6 étapes.** Le plan légitime le plus long du document compte 3 étapes (`crm.search`, `email.draft`,
+  `email.send`) et le jeu annoté ne dépasse pas 2. Le plafond n'est pas fixé à 3 ou 4 parce que la règle de risque de
+  la section 9.3 (« une modification touchant plus de 5 enregistrements est toujours à risque élevé ») suppose des
+  plans d'au moins 6 modifications : 6 est la plus petite valeur qui laisse cette règle atteignable. Le plan de
+  8 outils observé avec `qwen2.5:3b` est refusé.

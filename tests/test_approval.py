@@ -72,7 +72,7 @@ def test_refus_l_email_ne_part_pas():
     assert ("tool:email.send", "tool_called") not in events(request_id)
 
 
-def test_refus_annule_les_etapes_dependantes():
+def test_refus_annule_les_etapes_dependantes(plan_tous_outils):
     plan = {"summary": "s", "steps": [
         {"id": 1, "tool": "crm.update", "args": {"record_type": "contact", "record_id": 3,
                                                  "fields": {"status": "inactif"}}},

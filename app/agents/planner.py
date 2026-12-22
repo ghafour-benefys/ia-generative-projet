@@ -6,6 +6,7 @@ from typing import Callable
 from pydantic import ValidationError
 
 from app.agents.grounding import plan_grounding_error, user_text
+from app.agents.plan_policy import plan_policy_error
 from app.agents.workers import REF_RE
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
@@ -87,20 +88,33 @@ def validate_plan(plan: Plan) -> str | None:
     return None
 
 
+def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
+                  logger: EventLogger | None = None,
+                  check: Callable[[Plan], str | None] | None = None
+                  ) -> list[tuple[Plan, str | None]]:
+    """Planifie, puis replanifie une fois si le plan est refusé ; renvoie chaque essai.
+
+    Contrôles, dans l'ordre : plan bien formé, règles de forme par intention, puis `check`
+    (valeurs inventées). Le dernier essai est celui qui compte.
+    """
+    attempts: list[tuple[Plan, str | None]] = []
+    error = None
+    for _ in range(MAX_PLANNING_ATTEMPTS):
+        plan = make_plan(intent, raw_message, history, error=error, logger=logger)
+        error = (validate_plan(plan) or plan_policy_error(plan, intent.intent)
+                 or (check(plan) if check else None))
+        attempts.append((plan, error))
+        if error is None:
+            break
+    return attempts
+
+
 def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
                     logger: EventLogger | None = None,
                     check: Callable[[Plan], str | None] | None = None) -> tuple[Plan, str | None]:
-    """Planifie, puis replanifie une fois si le plan est invalide.
-
-    `check` est un contrôle supplémentaire (valeurs inventées) appliqué aux plans bien formés.
-    """
-    plan, error = Plan(steps=[], summary=""), None
-    for _ in range(MAX_PLANNING_ATTEMPTS):
-        plan = make_plan(intent, raw_message, history, error=error, logger=logger)
-        error = validate_plan(plan) or (check(plan) if check else None)
-        if error is None:
-            return plan, None
-    return plan, f"Plan invalide après une replanification : {error}"
+    """Renvoie le dernier plan obtenu et, s'il reste refusé, le message d'échec."""
+    plan, error = plan_attempts(intent, raw_message, history, logger=logger, check=check)[-1]
+    return plan, (f"Plan invalide après une replanification : {error}" if error else None)
 
 
 def _grounding_error(plan: Plan, state: AgentState) -> str | None:

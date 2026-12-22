@@ -132,7 +132,7 @@ def test_arguments_invalides_corriges_par_la_replanification():
     assert "arguments invalides" in fake.calls[2][1]["content"]
 
 
-def test_echec_d_outil_annule_les_dependantes_et_poursuit_les_independantes():
+def test_echec_d_outil_annule_les_dependantes_et_poursuit_les_independantes(plan_tous_outils):
     plan = {"summary": "s", "steps": [
         {"id": 1, "tool": "tasks.update", "args": {"task_id": 999, "fields": {"status": "termine"}}},
         {"id": 2, "tool": "tasks.list", "args": {}, "depends_on": [1]},

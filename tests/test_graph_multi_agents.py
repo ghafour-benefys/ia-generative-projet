@@ -37,7 +37,7 @@ def test_dispatcher_choisit_l_agent_selon_le_prefixe():
     assert route_after_dispatcher(state("tasks.list", current=None)) == "summarizer"
 
 
-def test_plan_traverse_les_quatre_agents():
+def test_plan_traverse_les_quatre_agents(plan_tous_outils):
     plan = {"summary": "s", "steps": [
         {"id": 1, "tool": "crm.search", "args": {"record_type": "contact", "query": "Nova"}},
         {"id": 2, "tool": "tasks.create", "args": {"title": "Suivi Nova"}, "depends_on": [1]},
