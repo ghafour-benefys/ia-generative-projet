@@ -24,6 +24,7 @@ class Settings:
     imap_user: str
     imap_password: str
     webhook_token: str
+    user_tokens: str
     api_url: str
 
     @property
@@ -51,5 +52,6 @@ def get_settings() -> Settings:
         imap_user=env("IMAP_USER", ""),
         imap_password=env("IMAP_PASSWORD", ""),
         webhook_token=env("WEBHOOK_TOKEN", ""),
+        user_tokens=env("USER_TOKENS", ""),
         api_url=env("API_URL", "http://localhost:8000"),
     )

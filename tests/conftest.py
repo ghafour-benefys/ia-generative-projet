@@ -14,6 +14,9 @@ def _env(tmp_path, monkeypatch):
     monkeypatch.setenv("REPORTS_DIR", str(tmp_path / "reports"))
     monkeypatch.setenv("INTERNAL_EMAIL_DOMAIN", "exemple.com")
     monkeypatch.setenv("WEBHOOK_TOKEN", "jeton-test")
+    monkeypatch.setenv("USER_TOKENS", "chef:validateur:jeton-validateur-test,"
+                                      "sara:utilisateur:jeton-utilisateur-test")
+    monkeypatch.setenv("VALIDATOR_TOKEN", "jeton-validateur-test")
     for name in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     yield

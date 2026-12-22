@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -113,3 +113,14 @@ class AuditLog(Base):
     event: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict | None] = mapped_column(JSON)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
+
+
+class AuditLogImmutableError(Exception):
+    """Tentative de modification ou de suppression d'une ligne du journal d'audit."""
+
+
+@event.listens_for(AuditLog, "before_update")
+@event.listens_for(AuditLog, "before_delete")
+def _refuse_audit_change(*_: object) -> None:
+    """Le journal d'audit est en insertion seule (section 16)."""
+    raise AuditLogImmutableError("audit_log est en insertion seule : ni modification ni suppression")

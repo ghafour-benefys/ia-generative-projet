@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import User, require_validator
 from app.agents.approval import DecisionError, decide, expire_stale_approvals, has_pending
 from app.db.models import Approval, Contact, Request, Task
 from app.db.session import session_scope
@@ -129,13 +130,13 @@ def list_approvals(background: BackgroundTasks, status: str = "pending") -> list
 
 @router.post("/approvals/{approval_id}/decision")
 def post_decision(approval_id: int, body: DecisionIn, background: BackgroundTasks,
-                  x_user_id: str = Header(default="validateur")) -> dict:
-    """Enregistre la décision ; le graphe reprend quand plus rien n'est en attente."""
+                  user: User = Depends(require_validator)) -> dict:
+    """Enregistre la décision d'un validateur ; le graphe reprend quand plus rien n'est en attente."""
     with session_scope() as db:
         _expire(db, background)
         try:
             approval = decide(db, approval_id, ApprovalDecision(step_id=0, **body.model_dump()),
-                              x_user_id)
+                              user.user_id)
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except DecisionError as exc:

@@ -9,6 +9,7 @@ import httpx
 import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+VALIDATOR_TOKEN = os.environ.get("VALIDATOR_TOKEN", "")
 POLL_SECONDS = 2
 ACTIVE_STATUSES = {"received", "planned", "running"}
 STEP_ICONS = {"pending": "⏳", "approved": "✅", "done": "✔️", "rejected": "⛔", "failed": "❌"}
@@ -120,7 +121,7 @@ def page_assistant() -> None:
 def decide(approval_id: int, decision: str, edited_args: dict | None, comment: str) -> None:
     """Envoie la décision du validateur."""
     body = {"decision": decision, "edited_args": edited_args, "comment": comment or None}
-    headers = {"X-User-Id": st.session_state.get("user_id", "validateur")}
+    headers = {"X-User-Token": st.session_state.get("validator_token", "")}
     if api("POST", f"/approvals/{approval_id}/decision", json=body, headers=headers):
         st.rerun()
 
@@ -162,6 +163,8 @@ def show_approval(item: dict) -> None:
 def page_validations() -> None:
     """Page 2 : actions en attente, avec approuver, modifier, refuser."""
     st.header("Validations")
+    st.sidebar.text_input("Jeton du validateur", value=VALIDATOR_TOKEN, type="password",
+                          key="validator_token", help="Seul le rôle « validateur » peut décider.")
     items = api("GET", "/approvals", params={"status": "pending"})
     if items is None:
         return

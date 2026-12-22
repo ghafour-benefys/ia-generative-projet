@@ -25,12 +25,18 @@ pip install -e ".[dev]"
 
 # 2. API (terminal 1) — base SQLite créée dans ./data
 export LLM_BACKEND=fake              # PowerShell : $env:LLM_BACKEND = "fake"
+export USER_TOKENS="chef:validateur:change-me-validateur,demo:utilisateur:change-me-utilisateur"
 uvicorn app.main:app --port 8000
 
 # 3. Interface (terminal 2)
 export API_URL=http://localhost:8000
+export VALIDATOR_TOKEN=change-me-validateur   # prérempli dans la page Validations
 streamlit run ui/streamlit_app.py
 ```
+
+`USER_TOKENS` liste les utilisateurs sous la forme `identifiant:rôle:jeton`, séparés par des virgules
+(rôles : `utilisateur`, `validateur`). Seul un jeton de rôle `validateur` peut approuver, modifier ou
+refuser une action ; sans `USER_TOKENS`, personne ne peut décider. Remplacer les valeurs `change-me-…`.
 
 - Interface : <http://localhost:8501>
 - Documentation interactive de l'API : <http://localhost:8000/docs>
@@ -84,6 +90,8 @@ Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docke
 | `CONFIDENCE_THRESHOLD` | Confiance minimale du routeur | `0.6` |
 | `IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD` | Boîte email à relever ; vides = canal désactivé | vides |
 | `WEBHOOK_TOKEN` | Jeton attendu dans l'en-tête `X-Webhook-Token` | vide (webhook refusé) |
+| `USER_TOKENS` | Utilisateurs : `identifiant:rôle:jeton,…` (rôles `utilisateur`, `validateur`) ; le jeton va dans l'en-tête `X-User-Token` | vide (aucune décision possible) |
+| `VALIDATOR_TOKEN` | Jeton prérempli dans la page **Validations** de l'interface | vide (à saisir dans la page) |
 | `API_URL` | Adresse de l'API vue par l'interface | `http://localhost:8000` |
 
 ---
@@ -112,7 +120,7 @@ curl -X POST localhost:8000/requests -H "Content-Type: application/json" \
 curl localhost:8000/requests/<request_id>              # statut : awaiting_approval
 curl "localhost:8000/approvals?status=pending"
 curl -X POST localhost:8000/approvals/<id>/decision -H "Content-Type: application/json" \
-     -d '{"decision": "approve"}'
+     -H "X-User-Token: <jeton d'un validateur>" -d '{"decision": "approve"}'
 curl "localhost:8000/audit?request_id=<request_id>"
 ```
 
@@ -159,7 +167,11 @@ Chat Streamlit | Email IMAP | Webhook
   cette étape **et cette empreinte d'arguments** — la protection ne repose pas seulement sur le graphe.
 - Email vers un domaine externe (ou destinataire encore inconnu) : toujours à risque élevé.
   Plus de 5 modifications dans un plan : toutes à risque élevé.
-- `audit_log` en insertion seule : aucune route de modification.
+- Seul un utilisateur au rôle `validateur`, reconnu par son jeton (`X-User-Token`), peut décider ;
+  le nom enregistré dans la décision vient du jeton, pas d'un champ libre.
+- Une balise `<demande>` ou `<contexte>` écrite par l'utilisateur est retirée, quelle que soit sa forme.
+- `audit_log` en insertion seule : aucune route de modification, et toute modification ou
+  suppression d'une ligne est refusée par le code d'accès à la base.
 - Une demande en attente de validation survit à un redémarrage (checkpointer persistant).
 
 ### Niveaux de risque des outils
@@ -176,7 +188,7 @@ Chat Streamlit | Email IMAP | Webhook
 | GET | `/requests/{id}` | État complet : intention, plan, résultats, statut |
 | POST | `/requests/{id}/reply` | Répondre à une question de clarification |
 | GET | `/approvals?status=pending` | File des validations |
-| POST | `/approvals/{id}/decision` | `{decision: approve\|edit\|reject, edited_args?, comment?}` |
+| POST | `/approvals/{id}/decision` | `{decision: approve\|edit\|reject, edited_args?, comment?}` — en-tête `X-User-Token` d'un validateur (401 sans jeton valide, 403 sans le rôle) |
 | GET | `/audit?request_id=` | Journal d'une demande |
 | POST | `/webhooks/inbound` | Entrée d'un système tiers (jeton partagé) |
 | GET | `/tools` | Catalogue des outils et leur risque |
@@ -227,9 +239,10 @@ locaux (étape 8 du document) reste à faire par l'équipe, avec Ollama.
 
 - **Aucun vrai modèle n'a été testé** dans cet environnement : le client Ollama est écrit et testé
   sans réseau, mais les prompts n'ont pas été réglés sur un modèle réel.
-- **Pas d'authentification** : ni jeton par utilisateur, ni rôles `utilisateur`/`validateur`, ni
-  séparation des rôles (section 16 du document). Le validateur est identifié par l'en-tête facultatif
-  `X-User-Id`. Seul le webhook est protégé par un jeton. À ne pas exposer sur un réseau ouvert.
+- **Authentification minimale** : un jeton par utilisateur et deux rôles ; seule la décision de
+  validation exige un jeton (`validateur`). Les autres routes (soumettre une demande, lire la file ou
+  le journal) restent ouvertes, et la « séparation des rôles » (interdire de valider sa propre demande,
+  section 16 du document) n'est pas faite. À ne pas exposer sur un réseau ouvert.
 - **Envoi d'email simulé** : `email.send` marque le brouillon comme envoyé, rien ne part.
 - **CRM simulé limité aux contacts** ; le type « commande » cité dans le document n'a pas de table.
 - **Canal email** : la question de clarification part en brouillon de réponse, mais la réponse du

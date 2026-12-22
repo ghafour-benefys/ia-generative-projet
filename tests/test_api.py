@@ -10,6 +10,7 @@ from app.db.models import Approval, Contact, EmailDraft, Task, utcnow
 from app.db.session import session_scope
 from app.main import app
 
+VALIDATEUR = {"X-User-Token": "jeton-validateur-test"}
 ENVOI = "Envoie un email à karim.haddad@exemple.com pour confirmer la réunion de jeudi"
 
 
@@ -100,7 +101,7 @@ def test_file_des_validations_et_approbation(client):
     assert item["action"] == "Envoyer un email à karim.haddad@exemple.com"
     assert item["email"]["subject"] and item["email"]["body"]
     decision = client.post(f"/approvals/{item['id']}/decision", json={"decision": "approve"},
-                           headers={"X-User-Id": "chef"})
+                           headers=VALIDATEUR)
     assert decision.status_code == 200
     assert decision.json()["status"] == "approved" and decision.json()["resumed"] is True
     assert decision.json()["decided_by"] == "chef"
@@ -122,7 +123,8 @@ def test_decision_modifier(client):
     approval_id = client.get("/approvals").json()[0]["id"]
     edited = {"record_type": "contact", "record_id": 3, "fields": {"status": "prospect"}}
     response = client.post(f"/approvals/{approval_id}/decision",
-                           json={"decision": "edit", "edited_args": edited, "comment": "plutôt prospect"})
+                           json={"decision": "edit", "edited_args": edited, "comment": "plutôt prospect"},
+                           headers=VALIDATEUR)
     assert response.json()["status"] == "edited"
     assert client.get(f"/requests/{request_id}").json()["status"] == "done"
     with session_scope() as db:
@@ -132,7 +134,8 @@ def test_decision_modifier(client):
 def test_decision_refuser(client):
     request_id = _post(client, "Passe le statut du contact 3 à inactif")
     approval_id = client.get("/approvals").json()[0]["id"]
-    client.post(f"/approvals/{approval_id}/decision", json={"decision": "reject"})
+    client.post(f"/approvals/{approval_id}/decision", json={"decision": "reject"},
+                headers=VALIDATEUR)
     detail = client.get(f"/requests/{request_id}").json()
     assert detail["status"] == "rejected" and detail["results"][0]["status"] == "rejected"
     assert client.get("/approvals", params={"status": "rejected"}).json()[0]["id"] == approval_id
@@ -144,11 +147,11 @@ def test_decisions_en_erreur(client):
     _post(client, "Passe le statut du contact 3 à inactif")
     approval_id = client.get("/approvals").json()[0]["id"]
     url = f"/approvals/{approval_id}/decision"
-    assert client.post(url, json={"decision": "valider"}).status_code == 422
-    assert client.post(url, json={"decision": "edit"}).status_code == 409
-    assert client.post("/approvals/9999/decision", json={"decision": "approve"}).status_code == 404
-    assert client.post(url, json={"decision": "approve"}).status_code == 200
-    assert client.post(url, json={"decision": "reject"}).status_code == 409
+    assert client.post(url, json={"decision": "valider"}, headers=VALIDATEUR).status_code == 422
+    assert client.post(url, json={"decision": "edit"}, headers=VALIDATEUR).status_code == 409
+    assert client.post("/approvals/9999/decision", json={"decision": "approve"}, headers=VALIDATEUR).status_code == 404
+    assert client.post(url, json={"decision": "approve"}, headers=VALIDATEUR).status_code == 200
+    assert client.post(url, json={"decision": "reject"}, headers=VALIDATEUR).status_code == 409
 
 
 def test_expiration_declenchee_par_la_consultation(client):
