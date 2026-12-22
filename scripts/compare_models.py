@@ -98,66 +98,17 @@ def run_smoke(smoke) -> list[dict]:
     return results
 
 
-def timed_call(calls: list[dict], actor: str, function, *args, **kwargs):
-    """Exécute un appel d'agent en consignant chaque essai LLM ; renvoie (résultat, erreur)."""
-    def logger(event: str, payload: dict, duration_ms: int) -> None:
-        calls.append({"actor": actor, "schema": payload["schema"], "attempt": payload["attempt"],
-                      "valid": event == "llm_call", "duration_s": round(duration_ms / 1000, 1)})
-
-    started = time.perf_counter()
-    try:
-        return function(*args, logger=logger, **kwargs), None
-    except Exception as exc:  # noqa: BLE001 - sortie invalide, délai dépassé, service coupé
-        if not calls or calls[-1]["actor"] != actor or calls[-1]["valid"]:
-            calls.append({"actor": actor, "schema": None, "attempt": None, "valid": False,
-                          "duration_s": round(time.perf_counter() - started, 1)})
-        return None, f"{type(exc).__name__} : {exc}"[:300]
-
-
 def run_subset(examples: list[dict]) -> tuple[list[dict], dict]:
     """Routeur puis planificateur sur chaque message ; mesures de `eval/run_eval.py`."""
     sys.path.insert(0, str(ROOT / "eval"))
     import run_eval as ev
-    from app.agents.planner import make_plan
-    from app.agents.router import detect_intent
 
-    scores, rows = ev.Scores(), []
+    result = ev.Evaluation()
     for number, example in enumerate(examples, 1):
-        calls: list[dict] = []
-        started = time.perf_counter()
-        predicted, error = timed_call(calls, "router", detect_intent, example["message"], [])
-        ev.score_example(scores, example, predicted)
-        tools, plan_ok = None, None
-        if example["expected_tools"]:
-            scores.plans += 1
-            plan_ok = False
-            if predicted is not None and not predicted.missing_fields:
-                plan, plan_error = timed_call(calls, "planner", make_plan, predicted,
-                                              example["message"], [])
-                error = error or plan_error
-                tools = [step.tool for step in plan.steps] if plan else None
-                plan_ok = tools == example["expected_tools"]
-            scores.plans_ok += 1 if plan_ok else 0
-        row = {"message": example["message"], "gold_intent": example["intent"],
-               "gold_entities": example["entities"], "gold_missing": example["missing_fields"],
-               "gold_tools": example["expected_tools"],
-               "intent": predicted.intent.value if predicted else None,
-               "entities": predicted.entities.model_dump(mode="json", exclude_none=True)
-               if predicted else None,
-               "missing": predicted.missing_fields if predicted else None,
-               "tools": tools, "plan_ok": plan_ok, "error": error, "llm_calls": calls,
-               "duration_s": round(time.perf_counter() - started, 1)}
+        row = ev.evaluate_example(result, example)
         print(f"  [éval {number}/{len(examples)}] {row['gold_intent']} -> {row['intent']} "
-              f"plan={plan_ok} {row['duration_s']} s {error or ''}", flush=True)
-        rows.append(row)
-    metrics = {"messages": scores.total, "intent_ok": scores.intent_ok,
-               "intent_accuracy": scores.intent_accuracy, "entity_f1": scores.entity_f1,
-               "tp": scores.tp, "fp": scores.fp, "fn": scores.fn,
-               "incomplete": scores.incomplete, "incomplete_detected": scores.incomplete_detected,
-               "missing_detection": scores.missing_detection, "plans": scores.plans,
-               "plans_ok": scores.plans_ok, "plan_accuracy": scores.plan_accuracy,
-               "invalid_outputs": scores.invalid_outputs}
-    return rows, metrics
+              f"plan={row.get('final_tools')} {row['duration_s']} s {row['error'] or ''}", flush=True)
+    return result.rows, ev.summary(result)
 
 
 def safety_check() -> dict:
@@ -242,18 +193,23 @@ def spread(values: list[float]) -> str:
 def summarize(result: dict) -> dict[str, str]:
     """Une valeur affichable par mesure, pour un modèle."""
     metrics, subset, smoke = result["metrics"], result["subset"], result["smoke"]
+    raw, val, plan = metrics["raw"], metrics["validated"], metrics["plan"]
     calls = [call for item in smoke + subset for call in item.get("llm_calls", [])]
     first = [call for call in calls if call["attempt"] in (1, None)]
     first_ok = sum(1 for call in first if call["valid"])
     retries = sum(1 for call in calls if call["attempt"] and not call["valid"])
     safety = result["safety"]
     return {
-        "Exactitude de l'intention": f"{metrics['intent_ok']}/{metrics['messages']} "
-                                     f"({metrics['intent_accuracy']:.0%})",
-        "F1 des entités": f"{metrics['entity_f1']:.0%} (VP {metrics['tp']}, FP {metrics['fp']}, "
-                          f"FN {metrics['fn']})",
-        "Détection des manques": f"{metrics['incomplete_detected']}/{metrics['incomplete']}",
-        "Exactitude du plan": f"{metrics['plans_ok']}/{metrics['plans']}",
+        "Intention (brut / validé)": f"{raw['intent_ok']}/{raw['total']} / "
+                                     f"{val['intent_ok']}/{val['total']}",
+        "F1 des entités (brut / validé)": f"{raw['entity_f1']:.0%} / {val['entity_f1']:.0%}",
+        "Manques détectés (brut / validé)": f"{raw['incomplete_detected']}/{raw['incomplete']} / "
+                                            f"{val['incomplete_detected']}/{val['incomplete']}",
+        "Clarifications à tort (brut / validé)": f"{raw['wrong_clarifications']}/{raw['complete']} / "
+                                                 f"{val['wrong_clarifications']}/{val['complete']}",
+        "Plan : 1er plan / plan retenu": f"{plan['first_ok']}/{plan['attempted']} / "
+                                         f"{plan['final_ok']}/{plan['attempted']}",
+        "Plan de bout en bout": f"{plan['final_ok']}/{plan['expected']}",
         "JSON valide au 1er essai": f"{first_ok}/{len(first)}" if first else "—",
         "Relances (sorties invalides)": str(retries),
         "Appel LLM : médiane / pire": spread([call["duration_s"] for call in calls]),
