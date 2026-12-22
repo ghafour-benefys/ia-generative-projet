@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from datetime import date
 
+from sqlalchemy.orm import Session
+
 from app.agents.grounding import ground_intent, user_text
+from app.agents.validation import validate_intent
 from app.config import get_settings
 from app.db.audit import llm_logger
 from app.db.session import session_scope
@@ -22,6 +25,14 @@ def detect_intent(raw_message: str, history: list[dict], *, today: date | None =
     intent = call_structured(system, format_history(raw_message, history), Intent, logger=logger)
     missing = compute_missing_fields(intent.intent, intent.entities)
     return intent.model_copy(update={"missing_fields": missing})
+
+
+def check_intent(intent: Intent, text: str, db: Session, request_id: str | None = None) -> Intent:
+    """Contrôles du code sur la sortie du routeur : valeurs invalides, puis valeurs inventées.
+
+    `text` est tout ce que l'utilisateur a écrit. Les champs manquants sont recalculés.
+    """
+    return ground_intent(validate_intent(intent, db, request_id), text, db, request_id)
 
 
 def needs_clarification(intent: Intent | None) -> bool:
@@ -49,8 +60,8 @@ def router_node(state: AgentState) -> dict:
         return {"intent": None, "error": f"Le modèle local est indisponible : {exc}"}
     if intent is not None:
         with session_scope() as db:
-            intent = ground_intent(intent, user_text(state["raw_message"], state["history"]),
-                                   db, state["request_id"])
+            intent = check_intent(intent, user_text(state["raw_message"], state["history"]),
+                                  db, state["request_id"])
     if needs_clarification(intent) and questions_asked(state["history"]) >= MAX_QUESTIONS:
         return {"intent": intent, "error": "Demande abandonnée : informations toujours "
                 f"insuffisantes après {MAX_QUESTIONS} questions de clarification."}
