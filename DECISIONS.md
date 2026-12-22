@@ -87,3 +87,13 @@ Points à valider par l'humain :
   la section 9.3 (« une modification touchant plus de 5 enregistrements est toujours à risque élevé ») suppose des
   plans d'au moins 6 modifications : 6 est la plus petite valeur qui laisse cette règle atteignable. Le plan de
   8 outils observé avec `qwen2.5:3b` est refusé.
+
+## Décisions de la phase « règles de code et démonstration » (suite)
+
+| # | Décision | Raison |
+|---|---|---|
+| 60 | `scripts/warm_up.py` charge le modèle **et** lui fait lire le prompt de chaque agent | Mesure du 2026-12-22 : sur le 7B, la première lecture d'un prompt de 900 jetons prend 45 s, les suivantes 0,2 s. C'est la cause de la variation de vitesse (docs/COMPARAISON_MODELES.md, section 6). |
+| 61 | Le scénario 5 n'est pas compté « prêt » malgré 3/3 au contrôle automatique | La réponse du 3B est une blague : le contrôle ne regarde que l'intention et l'absence d'outil. Le contrôle du script n'a pas été modifié ; l'écart est signalé dans docs/DEMO.md. |
+| 62 | Dates relatives et réponse hors périmètre : causes données, aucune correction | Les deux corrections possibles (calcul des dates dans le code, réponse fixe hors périmètre) ne figurent dans aucune étape demandée ; elles sont laissées à la décision de l'humain. Aucun prompt modifié dans cette phase. |
+| 63 | Le renommage `eval/subset_20.jsonl` → `eval/subset_20_vu.jsonl` est dans le commit « etape 3 » et non « etape 5 » | Il était déjà indexé quand le commit de l'étape 3 a été fait. L'historique n'est pas réécrit. |
+| 64 | « Rien d'autre en marche » non garanti pour l'étape 3 | Les applications de l'utilisateur n'ont pas été fermées (règle : n'arrêter que ce que l'agent a lancé). L'état de la machine est relevé et publié avec les mesures. |

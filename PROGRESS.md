@@ -116,9 +116,28 @@ API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s
 - Vérification : `.venv\Scripts\python -m pytest` (208 tests, FakeLLM) ;
   `.venv\Scripts\python scripts\compare_models.py qwen2.5:7b qwen2.5:3b` (environ 30 minutes).
 
+## Règles de code, mesures et démonstration (2026-12-22) : FAIT
+- Décision de l'humain : `qwen2.5:3b` pour la démonstration (`DEMO_MODEL`), `qwen2.5:7b` pour l'évaluation (`EVAL_MODEL`).
+- Étape 1 : contrôle des valeurs du routeur (`app/agents/validation.py`, événement `invalid_value_rejected`).
+- Étape 2 : règles de forme du plan (`app/agents/plan_policy.py` : outils permis par intention, 6 étapes au plus, doublons).
+- Étape 3 : variation de vitesse du 7B expliquée (première lecture des prompts) ; section 6 de `docs/COMPARAISON_MODELES.md`.
+- Étape 4 : `eval/run_eval.py` note le routeur sur deux colonnes (brut, après contrôles) et le plan à part.
+- Étape 5 : vérification sur `dev_60` seulement (section 7) ; `eval/subset_20_vu.jsonl` = jeu déjà vu ;
+  `eval/GABARIT_TEST_FINAL.md` prêt. `eval/test_final.jsonl` attendu de l'équipe : ne pas le créer ni l'ouvrir avant
+  la consigne.
+- Étape 6 : 5 scénarios × 3 sur le 3B ; `docs/DEMO.md` (échauffement : `.venv\Scripts\python scripts\warm_up.py`).
+  Prêts : scénarios 2, 3, 4. Non prêts : 1 (date relative), 5 (blague malgré le contrôle réussi).
+- Vérification : `.venv\Scripts\python -m pytest` (255 tests, FakeLLM) ;
+  `.venv\Scripts\python eval\run_eval.py eval\dev_60.jsonl --model qwen2.5:7b` (environ 45 minutes).
+
 ## À FAIRE ENSUITE (proposé, non commencé)
-- Choix du modèle par l'humain.
-- Détection des manques (3/5 sur le jeu de test) : refuser comme adresse une valeur sans « @ » ; à décider par
-  l'humain, puis à mesurer sur un nouveau jeu de test.
-- Dates relatives (« avant vendredi », « lundi ») : les calculer dans le code plutôt que par le modèle.
-- Faire valider les annotations de `eval/dataset.jsonl` par l'équipe.
+- Évaluation finale sur `eval/test_final.jsonl` quand l'équipe l'aura fourni et l'aura demandé.
+- Dates relatives (« avant vendredi ») : les calculer dans le code ; les deux modèles se trompent.
+- Demande hors périmètre : réponse fixe sans appel au modèle (le 3B raconte la blague).
+- Client nommé sans adresse : l'application demande l'adresse, l'annotation attend une recherche dans le CRM ; à trancher.
+- Faux positif du contrôle des valeurs inventées sur les recherches préfixées (`societe:Nova`, `name:Marc Lefèvre`).
+- 3B : 9 demandes sur 43 échouent après replanification (même outil interdit répété) ; choisir entre refuser (actuel)
+  et retirer l'étape en trop.
+- Valeur plausible inventée pour un champ manquant (titre, type de rapport) : non détectée (3B, 2 messages sur 7).
+- Température du processeur non lue (droits d'administrateur) ; effet de la mémoire saturée non mesuré.
+- Faire valider les annotations de `eval/dataset.jsonl` par l'équipe ; table des outils permis à relire (DECISIONS 58).

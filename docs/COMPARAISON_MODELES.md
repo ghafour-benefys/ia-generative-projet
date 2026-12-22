@@ -419,3 +419,15 @@ Lecture :
   message clair au lieu d'exécuter l'étape en trop. Conséquence pratique : avec le 3B, 4 demandes de brouillon sur 5
   échouent. Un plan de 4 `tasks.list` aux arguments différents n'est arrêté par aucune règle.
 - Pas de comparaison « avant » pour le plan sur `dev_60` : il n'y était pas mesuré.
+
+## 8. Démonstration sur le 3B, trois passages par scénario (2026-12-22)
+
+Détail, causes et consignes : `docs/DEMO.md`. Résultats bruts : `eval/resultats/demo/`.
+
+- Scénarios 2, 3 et 4 : 3/3 dans les deux séries (6 passages chacun).
+- Scénario 1 : 0/6. Échéance au 24 décembre au lieu du 25 pour « avant vendredi » demandé un mardi 22 ; la veille, le
+  même modèle donnait le 25 (section 5).
+- Scénario 5 : 6/6 au contrôle automatique (hors périmètre, aucun outil), mais la réponse est une blague : non retenu
+  comme prêt.
+- Temps passé dans le modèle pour les 5 scénarios : 215,6 / 132,7 / 133,2 s après un simple chargement ;
+  138,9 / 136,2 / 136,1 s après l'échauffement qui lit les prompts (122 s d'échauffement).
