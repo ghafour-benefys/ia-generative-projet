@@ -6,9 +6,10 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.agents.grounding import ground_intent, user_text
-from app.agents.validation import validate_intent
+from app.agents.validation import resolve_recipient, validate_intent
 from app.config import get_settings
 from app.db.audit import llm_logger
+from app.dates import apply_dates
 from app.db.session import session_scope
 from app.llm import EventLogger, LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt
@@ -20,19 +21,26 @@ MAX_QUESTIONS = 3
 
 def detect_intent(raw_message: str, history: list[dict], *, today: date | None = None,
                   logger: EventLogger | None = None) -> Intent:
-    """Interroge le LLM puis recalcule les champs manquants par le code."""
-    system = load_prompt("router", today=today)
+    """Interroge le LLM ; le code calcule ensuite les dates et les champs manquants."""
+    day = today or date.today()
+    system = load_prompt("router", today=day)
     intent = call_structured(system, format_history(raw_message, history), Intent, logger=logger)
     missing = compute_missing_fields(intent.intent, intent.entities)
-    return intent.model_copy(update={"missing_fields": missing})
+    return apply_dates(intent.model_copy(update={"missing_fields": missing}),
+                       user_text(raw_message, history), day)
 
 
 def check_intent(intent: Intent, text: str, db: Session, request_id: str | None = None) -> Intent:
-    """Contrôles du code sur la sortie du routeur : valeurs invalides, puis valeurs inventées.
+    """Contrôles du code sur la sortie du routeur.
 
-    `text` est tout ce que l'utilisateur a écrit. Les champs manquants sont recalculés.
+    Dans l'ordre : valeurs invalides, valeurs inventées, puis recherche dans le CRM du
+    destinataire d'un email sans adresse. `text` est tout ce que l'utilisateur a écrit.
+    Les champs manquants sont recalculés.
     """
-    return ground_intent(validate_intent(intent, db, request_id), text, db, request_id)
+    checked = ground_intent(validate_intent(intent, db, request_id), text, db, request_id)
+    checked = resolve_recipient(checked, text, db, request_id)
+    missing = compute_missing_fields(checked.intent, checked.entities)
+    return checked.model_copy(update={"missing_fields": missing})
 
 
 def needs_clarification(intent: Intent | None) -> bool:

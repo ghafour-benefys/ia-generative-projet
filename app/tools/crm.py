@@ -1,6 +1,8 @@
 """Outils du CRM simulé (enregistrements de type « contact »)."""
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -10,6 +12,7 @@ from app.schemas import Risk
 from app.tools.base import Tool, ToolExecutionError, register
 
 RECORD_MODELS = {"contact": Contact}
+FIELD_PREFIX = re.compile(r"^\s*[\w ]{1,20}[:=]\s*(\S.*)$")
 UPDATABLE_FIELDS = {"name", "email", "company", "status"}
 
 
@@ -31,6 +34,12 @@ class CrmUpdateArgs(CrmRecordArgs):
     """Arguments de `crm.update`."""
 
     fields: dict[str, str] = Field(min_length=1)
+
+
+def query_value(query: str) -> str:
+    """Valeur cherchée : « societe:Nova » ou « name = Marc » donnent « Nova » et « Marc »."""
+    match = FIELD_PREFIX.match(query)
+    return (match.group(1) if match else query).strip(" \"'")
 
 
 def contact_to_dict(contact: Contact) -> dict:
@@ -58,7 +67,7 @@ def _get(db: Session, record_type: str, record_id: int) -> Contact:
 def search_records(args: CrmSearchArgs, db: Session) -> dict:
     """Recherche des contacts par nom, email ou société."""
     _check_type(args.record_type)
-    pattern = f"%{args.query}%"
+    pattern = f"%{query_value(args.query)}%"
     query = select(Contact).where(or_(Contact.name.ilike(pattern), Contact.email.ilike(pattern),
                                       Contact.company.ilike(pattern))).order_by(Contact.id)
     results = [contact_to_dict(c) for c in db.scalars(query)]

@@ -112,7 +112,7 @@ def test_prenom_resolu_accepte_ensuite_comme_adresse_de_contact(db):
     intent = _intent("envoyer_email", recipient_email="Karim", description="Confirmer")
     result = check_intent(intent, "Envoie un email à Karim pour confirmer", db, "r1")
     assert result.entities.recipient_email == "karim.haddad@exemple.com"
-    assert db.scalars(select(AuditLog.event)).all() == ["invalid_value_rejected"]
+    assert db.scalars(select(AuditLog.event)).all() == ["invalid_value_rejected", "contact_resolved"]
 
 
 def test_graphe_prenom_inconnu_part_en_clarification():

@@ -1,8 +1,12 @@
 """Validation des valeurs extraites par le routeur, avant le contrôle des champs obligatoires.
 
 Deux règles générales : une valeur « vide » (`null`, `n/a`, `inconnu`…) n'est pas une valeur,
-et une adresse email doit avoir la forme d'une adresse. Un prénom mis à la place d'une adresse
-est remplacé par l'adresse du contact s'il n'en désigne qu'un seul.
+et une adresse email doit avoir la forme d'une adresse.
+
+Destinataire d'un email sans adresse : le code cherche le contact dans le CRM, d'après le nom
+donné par le routeur puis d'après les noms cités dans la demande. Une seule correspondance :
+son adresse est utilisée et le choix est journalisé (`contact_resolved`). Aucune ou plusieurs :
+le champ reste manquant et l'application pose la question. Jamais de supposition.
 """
 from __future__ import annotations
 
@@ -11,15 +15,17 @@ import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.grounding import fold
+from app.agents.grounding import fold, mentions, plain
 from app.db.audit import log_event
 from app.db.models import Contact
-from app.schemas import Entities, Intent, compute_missing_fields
+from app.schemas import Entities, Intent, IntentType, compute_missing_fields
 
 PLACEHOLDERS = frozenset({"null", "none", "n/a", "unknown", "inconnu"})
 EMAIL_FORMAT = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 EMPTY_VALUE = "valeur vide"
 BAD_EMAIL = "format d'adresse invalide"
+EMAIL_INTENTS = (IntentType.PREPARE_EMAIL, IntentType.SEND_EMAIL)
+MIN_NAME_LENGTH = 3
 
 
 def is_placeholder(value: object) -> bool:
@@ -32,12 +38,57 @@ def is_email(value: str) -> bool:
     return EMAIL_FORMAT.fullmatch(value.strip()) is not None
 
 
-def contact_email(name: str, db: Session) -> str | None:
-    """Adresse du contact désigné par ce nom ou ce prénom, s'il est le seul à le porter."""
+def _names(contact: Contact) -> set[str]:
+    """Façons de désigner un contact : nom complet, prénom, nom, société et son premier mot."""
+    name, company = plain(contact.name), plain(contact.company or "")
+    names = {name, company, *name.split(), *company.split()[:1]}
+    return {value for value in names if len(value) >= MIN_NAME_LENGTH}
+
+
+def _reachable(db: Session) -> list[Contact]:
+    """Contacts qui ont une adresse email."""
+    return [contact for contact in db.scalars(select(Contact).order_by(Contact.id)) if contact.email]
+
+
+def matching_contacts(name: str, db: Session) -> list[Contact]:
+    """Contacts désignés exactement par ce nom, ce prénom ou cette société."""
     wanted = fold(name)
-    matches = [contact for contact in db.scalars(select(Contact))
-               if contact.email and wanted in (fold(contact.name), *fold(contact.name).split())]
-    return matches[0].email if len(matches) == 1 else None
+    return [contact for contact in _reachable(db) if wanted in _names(contact)]
+
+
+def mentioned_contacts(text: str, db: Session) -> list[Contact]:
+    """Contacts dont le nom, le prénom ou la société est cité dans le texte de l'utilisateur."""
+    return [contact for contact in _reachable(db)
+            if any(mentions(text, name) for name in _names(contact))]
+
+
+def _only(contacts: list[Contact]) -> Contact | None:
+    """Le contact s'il est seul dans la liste, sinon rien."""
+    return contacts[0] if len(contacts) == 1 else None
+
+
+def _log_contact(db: Session, request_id: str | None, contact: Contact, source: str) -> None:
+    """Consigne au journal le contact retenu comme destinataire."""
+    log_event(db, request_id, "router", "contact_resolved",
+              {"contact_id": contact.id, "name": contact.name, "company": contact.company,
+               "email": contact.email, "source": source})
+
+
+def resolve_recipient(intent: Intent, text: str, db: Session,
+                      request_id: str | None = None) -> Intent:
+    """Email sans adresse : prend celle du seul contact désigné, sinon laisse le champ manquant."""
+    entities = intent.entities
+    if intent.intent not in EMAIL_INTENTS or entities.recipient_email:
+        return intent
+    contact = _only(matching_contacts(entities.customer, db)) if entities.customer else None
+    source = "customer" if contact else "demande"
+    contact = contact or _only(mentioned_contacts(text, db))
+    if contact is None:
+        return intent
+    _log_contact(db, request_id, contact, source)
+    entities = entities.model_copy(update={"recipient_email": contact.email})
+    return intent.model_copy(update={"entities": entities, "missing_fields":
+                                     compute_missing_fields(intent.intent, entities)})
 
 
 def _reject(db: Session, request_id: str | None, field: str, value: object, reason: str,
@@ -69,9 +120,11 @@ def _fix_recipient(value: str | None, db: Session, request_id: str | None) -> di
     """Remplace ou efface un destinataire qui n'a pas la forme d'une adresse."""
     if not value or is_email(value):
         return {}
-    resolved = contact_email(value, db)
-    _reject(db, request_id, "recipient_email", value, BAD_EMAIL, resolved)
-    return {"recipient_email": resolved}
+    contact = _only(matching_contacts(value, db))
+    _reject(db, request_id, "recipient_email", value, BAD_EMAIL, contact.email if contact else None)
+    if contact is not None:
+        _log_contact(db, request_id, contact, "recipient_email")
+    return {"recipient_email": contact.email if contact else None}
 
 
 def validate_intent(intent: Intent, db: Session, request_id: str | None = None) -> Intent:

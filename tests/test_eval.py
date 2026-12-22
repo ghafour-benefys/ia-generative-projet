@@ -75,7 +75,7 @@ def test_plan_note_a_part_premier_plan_et_plan_retenu():
     llm.set_llm(FakeLLM([
         {"intent": "preparer_email", "confidence": 0.9, "entities": {
             "recipient_email": "julie.moreau@orion-tech.fr", "description": "Remercier"}},
-        {"summary": "s", "steps": [draft, send]}, {"summary": "s", "steps": [draft]},
+        {"summary": "s", "steps": [draft, send]},
         {"intent": "creer_tache", "confidence": 0.9, "entities": {}}]))
     examples = [_example("Prépare un mail pour julie.moreau@orion-tech.fr pour remercier",
                          "preparer_email", {"recipient_email": "julie.moreau@orion-tech.fr"}, [],
@@ -84,8 +84,8 @@ def test_plan_note_a_part_premier_plan_et_plan_retenu():
                          {"title": "Appeler Nova"}, [], ["tasks.create"])]
     plan = run_eval.evaluate(examples).plan
     assert (plan.expected, plan.attempted) == (2, 1)
-    assert (plan.first_ok, plan.final_ok, plan.replanned, plan.rejected) == (0, 1, 1, 0)
-    assert plan.plan_accuracy == 1.0
+    assert (plan.first_ok, plan.final_ok, plan.replanned, plan.rejected) == (0, 1, 0, 0)
+    assert plan.dropped == 1 and plan.plan_accuracy == 1.0
 
 
 def test_calcul_du_f1():

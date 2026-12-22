@@ -41,7 +41,7 @@ def _close_graphs():
 
 @pytest.fixture
 def plan_tous_outils(monkeypatch):
-    """Lève la table des outils permis par intention, pour les tests d'exécution du graphe
+    """Lève la table des outils permis et le plafond par intention, pour les tests d'exécution du graphe
     qui scriptent un plan mêlant plusieurs domaines (la table a ses propres tests)."""
     import app.tools  # noqa: F401
     from app.agents import plan_policy
@@ -49,3 +49,4 @@ def plan_tous_outils(monkeypatch):
 
     monkeypatch.setattr(plan_policy, "ALLOWED_TOOLS",
                         {intent: frozenset(REGISTRY) for intent in plan_policy.ALLOWED_TOOLS})
+    monkeypatch.setattr(plan_policy, "MAX_STEPS", {intent: 6 for intent in plan_policy.MAX_STEPS})

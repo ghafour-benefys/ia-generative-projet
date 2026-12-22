@@ -24,10 +24,13 @@ class Entities(BaseModel):
 
     L'ordre des champs compte : la sortie contrainte du modèle les écrit dans cet ordre,
     et un champ ne peut plus être produit une fois qu'un champ suivant a été écrit.
+    `date_text` reçoit l'expression de date telle que l'utilisateur l'a écrite (« avant
+    vendredi », « le mois dernier ») : c'est le code qui la convertit (`app/dates.py`).
     """
 
     title: str | None = None
     assignee: str | None = None
+    date_text: str | None = None
     due_date: date | None = None
     customer: str | None = None
     recipient_email: str | None = None
@@ -89,7 +92,7 @@ class ApprovalDecision(BaseModel):
 REQUIRED_FIELDS: dict[IntentType, list[tuple[str, ...]]] = {
     IntentType.CREATE_TASK: [("title",)],
     IntentType.UPDATE_RECORD: [("record_type",), ("record_id",), ("fields_to_update",)],
-    IntentType.PREPARE_EMAIL: [("recipient_email", "customer"), ("description",)],
+    IntentType.PREPARE_EMAIL: [("recipient_email",), ("description",)],
     IntentType.SEND_EMAIL: [("recipient_email",), ("description",)],
     IntentType.GENERATE_REPORT: [("report_type",), ("period_start",), ("period_end",)],
     IntentType.SEARCH: [("description", "customer", "assignee", "record_type")],
@@ -101,12 +104,15 @@ def compute_missing_fields(intent: IntentType, entities: Entities) -> list[str]:
     """Renvoie les champs obligatoires absents pour cette intention.
 
     Chaque groupe est une alternative : un seul champ renseigné suffit.
-    Le premier nom du groupe sert à désigner le manque.
+    Le premier nom du groupe sert à désigner le manque. Une échéance exprimée par
+    l'utilisateur mais non convertie en date compte comme un manque.
     """
     missing: list[str] = []
     for group in REQUIRED_FIELDS[intent]:
         if not any(getattr(entities, name) for name in group):
             missing.append(group[0])
+    if intent is IntentType.CREATE_TASK and entities.date_text and not entities.due_date:
+        missing.append("due_date")
     return missing
 
 

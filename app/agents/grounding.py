@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.db.audit import log_event
 from app.db.models import Contact
 from app.schemas import Intent, Plan, compute_missing_fields
+from app.tools.crm import query_value
 
 CHECKED_ENTITIES = ("recipient_email", "record_id", "customer")
 CHECKED_ARGS = {"to": "recipient_email", "record_id": "record_id", "customer": "customer"}
@@ -24,6 +25,17 @@ def fold(text: object) -> str:
     """Minuscules sans accents, pour comparer des noms."""
     decomposed = unicodedata.normalize("NFD", str(text).lower())
     return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").strip()
+
+
+def plain(text: object) -> str:
+    """Minuscules sans accents ni ponctuation, espaces simples : pour comparer des valeurs."""
+    return " ".join(re.sub(r"[^\w]+", " ", fold(text).replace("_", " ")).split())
+
+
+def mentions(text: object, value: object) -> bool:
+    """Vrai si la valeur figure dans le texte en mots entiers, à la normalisation près."""
+    wanted = plain(value)
+    return bool(wanted) and f" {wanted} " in f" {plain(text)} "
 
 
 def user_text(raw_message: str, history: list[dict]) -> str:
@@ -46,13 +58,16 @@ def email_is_grounded(value: str, text: str, db: Session) -> bool:
 
 
 def customer_is_grounded(value: str, text: str, db: Session) -> bool:
-    """Nom écrit par l'utilisateur, ou nom ou société d'un contact."""
-    name = fold(value)
+    """Nom écrit par l'utilisateur, ou nom ou société d'un contact.
+
+    La valeur comparée est celle qui est cherchée : « societe:Nova » vaut « Nova ».
+    """
+    name = plain(query_value(value))
     if not name:
         return False
-    if name in fold(text):
+    if mentions(text, name):
         return True
-    return any(name in (fold(contact.name), fold(contact.company or "")) for contact in _contacts(db))
+    return any(name in (plain(contact.name), plain(contact.company or "")) for contact in _contacts(db))
 
 
 def record_id_is_grounded(value: object, text: str, db: Session) -> bool:

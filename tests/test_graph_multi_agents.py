@@ -73,14 +73,19 @@ def test_agent_email_redige_dans_le_graphe():
 
 
 def test_email_au_client_trouve_dans_le_crm_exige_une_approbation():
-    """Destinataire inconnu au moment du plan (référence au CRM) : brouillon à risque élevé."""
+    """Client nommé sans adresse : le code trouve le seul contact, le brouillon externe reste
+    à risque élevé, et le résumé dit quel contact a été retenu."""
     request_id = submit("Prépare un email pour le client Atlas concernant le renouvellement du contrat")
-    assert request_row(request_id).status == "awaiting_approval"
-    assert request_row(request_id).plan["steps"][1]["risk"] == "eleve"
+    row = request_row(request_id)
+    assert row.status == "awaiting_approval"
+    assert [(step["tool"], step["risk"]) for step in row.plan["steps"]] == [("email.draft", "eleve")]
+    assert row.plan["steps"][0]["args"]["to"] == "claire.dupont@atlas-industries.fr"
+    assert ("router", "contact_resolved") in events(request_id)
     with session_scope() as db:
         assert db.scalars(select(EmailDraft)).all() == []
-    decide_step(request_id, 2, "approve")
-    assert step_statuses(request_id) == {1: "done", 2: "done"}
+    decide_step(request_id, 1, "approve")
+    assert step_statuses(request_id) == {1: "done"}
+    assert "Claire Dupont (Atlas), claire.dupont@atlas-industries.fr" in request_row(request_id).final_answer
     with session_scope() as db:
         draft = db.scalars(select(EmailDraft)).one()
         assert draft.to_address == "claire.dupont@atlas-industries.fr" and draft.status == "brouillon"

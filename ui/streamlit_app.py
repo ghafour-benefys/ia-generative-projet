@@ -128,7 +128,10 @@ def decide(approval_id: int, decision: str, edited_args: dict | None, comment: s
 def show_approval(item: dict) -> None:
     """Affiche une action en attente avec ses boutons de décision."""
     with st.container(border=True):
-        st.subheader(item["action"])
+        if item.get("deletion"):
+            st.error(item["action"], icon="🗑️")
+        else:
+            st.subheader(item["action"])
         st.write(f"Demande d'origine : « {item['raw_message']} »")
         st.caption(f"Outil `{item['tool']}` — étape {item['step_id']} — demande `{item['request_id']}`")
         if item["email"]:

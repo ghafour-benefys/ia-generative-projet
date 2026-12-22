@@ -19,6 +19,7 @@ FIELD_LABELS = {
     "record_id": "l'identifiant de l'enregistrement", "fields_to_update": "les champs à modifier",
     "report_type": "le type de rapport (ventes, taches ou activite)",
     "period_start": "la date de début", "period_end": "la date de fin",
+    "due_date": "la date d'échéance (une date précise)",
 }
 
 

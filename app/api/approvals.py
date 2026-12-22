@@ -22,10 +22,11 @@ ACTIONS = {
     "email.send": "Envoyer un email à {to}",
     "email.draft": "Enregistrer un brouillon d'email pour {to}",
     "crm.update": "Modifier l'enregistrement {record_type} n° {record_id}",
-    "crm.delete": "Supprimer l'enregistrement {record_type} n° {record_id}",
+    "crm.delete": "SUPPRESSION de l'enregistrement {record_type} n° {record_id}",
     "tasks.update": "Modifier la tâche n° {task_id}",
-    "tasks.delete": "Supprimer la tâche n° {task_id}",
+    "tasks.delete": "SUPPRESSION de la tâche n° {task_id}",
 }
+RECORD_LABEL_FIELDS = ("name", "title", "company", "email", "assignee")
 
 
 class DecisionIn(BaseModel):
@@ -76,19 +77,32 @@ def _current_values(db: Session, approval: Approval) -> dict | None:
     return None
 
 
+def _action(approval: Approval, labels: dict, record: dict | None) -> str:
+    """Action en langage clair ; une suppression nomme l'enregistrement qui sera supprimé."""
+    action = ACTIONS.get(approval.tool, approval.tool).format_map(labels)
+    if not approval.tool.endswith(".delete"):
+        return action
+    if record is None:
+        return f"{action} (enregistrement introuvable)"
+    details = [str(record[name]) for name in RECORD_LABEL_FIELDS if record.get(name)]
+    return f"{action} : {', '.join(details)}"
+
+
 def describe(db: Session, approval: Approval) -> dict:
     """Ce que voit le validateur (section 10.2)."""
     request = db.get(Request, approval.request_id)
     email = _email_content(request, approval) if approval.tool.startswith("email.") else {}
     labels = {"to": "?", "record_type": "?", "record_id": "?", "task_id": "?",
               **email, **approval.args}
+    record = _current_values(db, approval)
     return {
         "id": approval.id, "request_id": approval.request_id, "step_id": approval.step_id,
         "tool": approval.tool, "args": approval.args, "status": approval.status,
-        "action": ACTIONS.get(approval.tool, approval.tool).format_map(labels),
+        "action": _action(approval, labels, record),
+        "deletion": approval.tool.endswith(".delete"),
         "raw_message": request.raw_message if request else None,
         "email": email or None,
-        "before": _current_values(db, approval),
+        "before": record,
         "after": approval.args.get("fields"),
         "decided_by": approval.decided_by, "comment": approval.comment,
         "created_at": approval.created_at.isoformat(),

@@ -1,12 +1,12 @@
 """Agent planificateur : plan d'actions validé, avec une replanification."""
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, NamedTuple
 
 from pydantic import ValidationError
 
 from app.agents.grounding import plan_grounding_error, user_text
-from app.agents.plan_policy import plan_policy_error
+from app.agents.plan_policy import enforce_policy, limits_error
 from app.agents.workers import REF_RE
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
@@ -19,6 +19,15 @@ from app.tools.base import REGISTRY
 
 MAX_PLANNING_ATTEMPTS = 2
 AGENT_COMPLETED_ARGS = {"email.draft": {"subject", "body"}}
+CODE_ONLY_ENTITIES = {"date_text"}
+
+
+class Attempt(NamedTuple):
+    """Un essai de planification : plan retenu, anomalie éventuelle, étapes retirées."""
+
+    plan: Plan
+    error: str | None
+    dropped: tuple[Step, ...] = ()
 
 
 def catalogue() -> str:
@@ -29,7 +38,9 @@ def catalogue() -> str:
 def make_plan(intent: Intent, raw_message: str, history: list[dict], *,
               error: str | None = None, logger: EventLogger | None = None) -> Plan:
     """Demande un plan au LLM et neutralise les champs réservés au code."""
-    context = {"intent": intent.model_dump(mode="json", exclude_none=True), "error": error}
+    context = {"intent": intent.model_dump(mode="json", exclude_none=True,
+                                           exclude={"entities": CODE_ONLY_ENTITIES}),
+               "error": error}
     user = f"{wrap_context(context)}\n{format_history(raw_message, history)}"
     plan = call_structured(load_prompt("planner", catalogue=catalogue()), user, Plan, logger=logger)
     return sanitize_plan(plan)
@@ -91,19 +102,21 @@ def validate_plan(plan: Plan) -> str | None:
 def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
                   logger: EventLogger | None = None,
                   check: Callable[[Plan], str | None] | None = None
-                  ) -> list[tuple[Plan, str | None]]:
+                  ) -> list[Attempt]:
     """Planifie, puis replanifie une fois si le plan est refusé ; renvoie chaque essai.
 
-    Contrôles, dans l'ordre : plan bien formé, règles de forme par intention, puis `check`
-    (valeurs inventées). Le dernier essai est celui qui compte.
+    Dans l'ordre : retrait des étapes dont l'outil n'est pas permis pour l'intention, plan
+    restant bien formé, plafonds de longueur et de répétition, puis `check` (valeurs
+    inventées). Le dernier essai est celui qui compte.
     """
-    attempts: list[tuple[Plan, str | None]] = []
+    attempts: list[Attempt] = []
     error = None
     for _ in range(MAX_PLANNING_ATTEMPTS):
-        plan = make_plan(intent, raw_message, history, error=error, logger=logger)
-        error = (validate_plan(plan) or plan_policy_error(plan, intent.intent)
+        proposed = make_plan(intent, raw_message, history, error=error, logger=logger)
+        plan, dropped, error = enforce_policy(proposed, intent.intent)
+        error = (error or validate_plan(plan) or limits_error(plan, intent.intent)
                  or (check(plan) if check else None))
-        attempts.append((plan, error))
+        attempts.append(Attempt(plan, error, dropped))
         if error is None:
             break
     return attempts
@@ -111,10 +124,21 @@ def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
 
 def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
                     logger: EventLogger | None = None,
-                    check: Callable[[Plan], str | None] | None = None) -> tuple[Plan, str | None]:
-    """Renvoie le dernier plan obtenu et, s'il reste refusé, le message d'échec."""
-    plan, error = plan_attempts(intent, raw_message, history, logger=logger, check=check)[-1]
-    return plan, (f"Plan invalide après une replanification : {error}" if error else None)
+                    check: Callable[[Plan], str | None] | None = None) -> Attempt:
+    """Renvoie le dernier essai ; s'il reste refusé, son anomalie devient le message d'échec."""
+    last = plan_attempts(intent, raw_message, history, logger=logger, check=check)[-1]
+    if last.error is None:
+        return last
+    return last._replace(error=f"Plan invalide après une replanification : {last.error}")
+
+
+def _log_dropped(request_id: str, intent: Intent, dropped: tuple[Step, ...]) -> None:
+    """Consigne au journal chaque étape retirée du plan retenu."""
+    with session_scope() as db:
+        for step in dropped:
+            log_event(db, request_id, "planner", "plan_step_dropped",
+                      {"step_id": step.id, "tool": step.tool, "args": step.args,
+                       "reason": f"outil non permis pour une demande « {intent.intent.value} »"})
 
 
 def _grounding_error(plan: Plan, state: AgentState) -> str | None:
@@ -128,11 +152,12 @@ def planner_node(state: AgentState) -> dict:
     """Nœud du graphe : remplit `plan`, ou `error` si aucun plan valide n'est obtenu."""
     request_id, intent = state["request_id"], state["intent"]
     try:
-        plan, error = plan_with_retry(intent, state["raw_message"], state["history"],
-                                      logger=llm_logger(request_id, "planner"),
-                                      check=lambda plan: _grounding_error(plan, state))
+        plan, error, dropped = plan_with_retry(intent, state["raw_message"], state["history"],
+                                               logger=llm_logger(request_id, "planner"),
+                                               check=lambda plan: _grounding_error(plan, state))
     except (LLMOutputError, LLMUnavailableError) as exc:
-        plan, error = Plan(steps=[], summary=""), f"Planification impossible : {exc}"
+        plan, error, dropped = Plan(steps=[], summary=""), f"Planification impossible : {exc}", ()
+    _log_dropped(request_id, intent, dropped)
     plan_json = plan.model_dump(mode="json")
     with session_scope() as db:
         log_event(db, request_id, "planner", "plan_created", {"plan": plan_json, "error": error})

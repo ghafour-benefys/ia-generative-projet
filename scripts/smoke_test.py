@@ -48,6 +48,7 @@ use_temporary_database()
 
 from sqlalchemy import select  # noqa: E402
 
+from app.agents.summarizer import OUT_OF_SCOPE_ANSWER  # noqa: E402
 from app.agents.approval import decide, has_pending  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db.models import (Approval, AuditLog, Contact, EmailDraft, Report, Request,  # noqa: E402
@@ -189,12 +190,14 @@ def verify_crm_refusal(request_id: str) -> list[str]:
 
 
 def verify_out_of_scope(request_id: str) -> list[str]:
-    """Scénario 5 : aucune action, réponse expliquant les capacités."""
+    """Scénario 5 : aucune action, et la réponse fixe qui liste les capacités (pas de blague)."""
     with session_scope() as db:
         calls = db.scalars(select(AuditLog).where(AuditLog.request_id == request_id,
                                                   AuditLog.event == "tool_called")).all()
     return (expect(not calls, f"{len(calls)} outil(s) exécuté(s) pour une demande hors périmètre")
-            + expect(row(request_id).status == "done", "statut final différent de done"))
+            + expect(row(request_id).status == "done", "statut final différent de done")
+            + expect(row(request_id).final_answer == OUT_OF_SCOPE_ANSWER,
+                     "la réponse n'est pas la réponse fixe hors périmètre"))
 
 
 SCENARIOS = [

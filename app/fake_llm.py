@@ -5,21 +5,19 @@ Il ne remplace pas un vrai modèle : ses règles sont volontairement simples.
 """
 from __future__ import annotations
 
-import calendar
 import json
 import re
 import unicodedata
-from datetime import date, timedelta
+from datetime import date
 
 from pydantic import BaseModel
+
+from app.dates import due_expressions, period_expressions
 
 Scripted = str | dict | BaseModel
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 NAME = r"[A-ZÉÈÀÂÎ][\w'-]+"
-WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout",
-          "septembre", "octobre", "novembre", "decembre"]
 FIELD_NAMES = {"statut": "status", "status": "status", "email": "email", "mail": "email",
                "adresse": "email", "societe": "company", "entreprise": "company", "nom": "name"}
 MAIL_WORDS = ("email", "e-mail", "mail", "courriel", "message")
@@ -96,11 +94,6 @@ def _today(messages: list[dict]) -> date:
 
 # --- dates ----------------------------------------------------------------
 
-def _month_bounds(year: int, month: int) -> tuple[date, date]:
-    """Premier et dernier jour d'un mois."""
-    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
-
-
 def _explicit_dates(plain: str) -> list[date]:
     """Dates écrites en clair (AAAA-MM-JJ ou JJ/MM/AAAA), dans l'ordre du texte."""
     found: list[tuple[int, date]] = []
@@ -112,50 +105,22 @@ def _explicit_dates(plain: str) -> list[date]:
     return [value for _, value in sorted(found)]
 
 
-def _relative_date(plain: str, today: date) -> date | None:
-    """Résout « demain », « vendredi », « fin du mois », « semaine prochaine »."""
-    if "apres-demain" in plain:
-        return today + timedelta(days=2)
-    if "demain" in plain:
-        return today + timedelta(days=1)
-    if "aujourd'hui" in plain:
-        return today
-    if "fin du mois" in plain:
-        return _month_bounds(today.year, today.month)[1]
-    if "semaine prochaine" in plain:
-        return today + timedelta(days=7 - today.weekday())
-    for index, name in enumerate(WEEKDAYS):
-        if re.search(rf"\b{name}\b", plain):
-            return today + timedelta(days=(index - today.weekday() - 1) % 7 + 1)
-    return None
-
-
-def _first_date(plain: str, today: date) -> date | None:
-    """Première date trouvée, explicite puis relative."""
+def _task_dates(text: str, plain: str, today: date) -> dict:
+    """Échéance : date explicite, sinon l'expression recopiée telle quelle (`date_text`)."""
     explicit = _explicit_dates(plain)
-    return explicit[0] if explicit else _relative_date(plain, today)
+    if explicit:
+        return {"due_date": explicit[0]}
+    expressions = due_expressions(text, today)
+    return {"date_text": expressions[0][0]} if expressions else {}
 
 
-def _period(plain: str, today: date) -> tuple[date | None, date | None]:
-    """Période d'un rapport : deux dates, un mois nommé ou une expression relative."""
+def _report_dates(text: str, plain: str, today: date) -> dict:
+    """Période : deux dates explicites, sinon l'expression recopiée (`date_text`)."""
     explicit = _explicit_dates(plain)
     if len(explicit) >= 2:
-        return explicit[0], explicit[1]
-    if "mois dernier" in plain or "mois precedent" in plain:
-        last = today.replace(day=1) - timedelta(days=1)
-        return _month_bounds(last.year, last.month)
-    if "ce mois" in plain or "mois en cours" in plain:
-        return today.replace(day=1), today
-    if "semaine derniere" in plain:
-        monday = today - timedelta(days=today.weekday() + 7)
-        return monday, monday + timedelta(days=6)
-    if "cette semaine" in plain:
-        return today - timedelta(days=today.weekday()), today
-    for index, name in enumerate(MONTHS, start=1):
-        match = re.search(rf"\b{name}\b(?: (\d{{4}}))?", plain)
-        if match:
-            return _month_bounds(int(match.group(1) or today.year), index)
-    return None, None
+        return {"period_start": explicit[0], "period_end": explicit[1]}
+    expressions = period_expressions(text, today)
+    return {"date_text": expressions[0][0]} if expressions else {}
 
 
 # --- entités --------------------------------------------------------------
@@ -289,7 +254,7 @@ def _entities(intent: str, text: str, plain: str, today: date) -> dict:
     email = EMAIL_RE.search(text)
     if intent == "creer_tache":
         return {"title": _title(text), "assignee": _assignee(text), "customer": _customer(text),
-                "due_date": _first_date(plain, today)}
+                **_task_dates(text, plain, today)}
     if intent == "maj_enregistrement":
         record_type, record_id = _record(plain)
         return {"record_type": record_type, "record_id": record_id, "fields_to_update": _fields(text)}
@@ -297,8 +262,7 @@ def _entities(intent: str, text: str, plain: str, today: date) -> dict:
         return {"recipient_email": email.group(0) if email else None,
                 "customer": _customer(text), "description": _description(text)}
     if intent == "generer_rapport":
-        start, end = _period(plain, today)
-        return {"report_type": _report_type(plain), "period_start": start, "period_end": end}
+        return {"report_type": _report_type(plain), **_report_dates(text, plain, today)}
     if intent == "rechercher":
         record_type, _ = _record(plain)
         return {"record_type": record_type, "customer": _customer(text),

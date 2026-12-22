@@ -1,16 +1,21 @@
 """Agent synthétiseur : résumé final et statut de la demande."""
 from __future__ import annotations
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.db.audit import llm_logger, log_event
+from app.db.models import AuditLog
 from app.db.requests import update_request
 from app.db.session import session_scope
 from app.llm import LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt, wrap_context
-from app.schemas import FinalAnswer, Plan, Step
+from app.schemas import FinalAnswer, Intent, IntentType, Plan, Step
 from app.state import AgentState
 
 CAPABILITIES = ("Je sais créer des tâches, mettre à jour des enregistrements, préparer ou envoyer "
                 "des emails, générer des rapports et faire des recherches.")
+OUT_OF_SCOPE_ANSWER = f"Je ne peux pas traiter cette demande. {CAPABILITIES}"
 STATUS_LABELS = {"done": "fait", "rejected": "refusé", "failed": "échec", "pending": "non exécuté",
                  "approved": "non exécuté"}
 
@@ -32,7 +37,7 @@ def fallback_answer(plan: Plan | None, error: str | None) -> str:
     if error:
         return f"Votre demande n'a pas abouti : {error}"
     if plan is None or not plan.steps:
-        return f"Je ne peux pas traiter cette demande. {CAPABILITIES}"
+        return OUT_OF_SCOPE_ANSWER
     lines = [f"{step.tool} : {STATUS_LABELS.get(step.status, step.status)}" for step in plan.steps]
     return "Bilan de votre demande — " + " ; ".join(lines) + "."
 
@@ -76,6 +81,31 @@ def template_answer(plan: Plan | None, error: str | None) -> str | None:
     return None
 
 
+def out_of_scope(intent: Intent | None, error: str | None) -> bool:
+    """Vrai pour une demande classée hors périmètre : la réponse est fixe, sans appel au LLM."""
+    return error is None and intent is not None and intent.intent is IntentType.OTHER
+
+
+def _notice(event: str, payload: dict) -> str:
+    """Phrase ajoutée au résumé pour une décision prise par le code."""
+    if event == "plan_step_dropped":
+        return (f"Une étape proposée n'a pas été réalisée : « {payload['tool']} » a été retirée du "
+                "plan, car cette action ne fait pas partie de ce type de demande.")
+    company = f" ({payload['company']})" if payload.get("company") else ""
+    return (f"Destinataire retenu d'après le CRM : {payload['name']}{company}, "
+            f"{payload['email']}.")
+
+
+def code_notices(db: Session, request_id: str) -> list[str]:
+    """Mentions à ajouter au résumé : étapes retirées du plan, contact choisi dans le CRM."""
+    rows = db.scalars(select(AuditLog).where(
+        AuditLog.request_id == request_id,
+        AuditLog.event.in_(("plan_step_dropped", "contact_resolved"))).order_by(AuditLog.id)).all()
+    contacts = [row for row in rows if row.event == "contact_resolved"][-1:]
+    dropped = [row for row in rows if row.event == "plan_step_dropped"]
+    return [_notice(row.event, row.payload) for row in contacts + dropped]
+
+
 def _context(state: AgentState) -> dict:
     """Contexte de confiance transmis au LLM."""
     plan, intent = state["plan"], state["intent"]
@@ -89,7 +119,7 @@ def summarizer_node(state: AgentState) -> dict:
     """Nœud du graphe : rédige `final_answer` et clôt la demande."""
     request_id, plan, error = state["request_id"], state["plan"], state["error"]
     user = f"{wrap_context(_context(state))}\n{format_history(state['raw_message'], state['history'])}"
-    answer = template_answer(plan, error)
+    answer = OUT_OF_SCOPE_ANSWER if out_of_scope(state["intent"], error) else template_answer(plan, error)
     try:
         answer = answer or call_structured(load_prompt("summarizer"), user, FinalAnswer,
                                            logger=llm_logger(request_id, "summarizer")).answer
@@ -97,6 +127,7 @@ def summarizer_node(state: AgentState) -> dict:
         answer = fallback_answer(plan, error)
     status = final_status(plan, error)
     with session_scope() as db:
+        answer = " ".join([answer, *code_notices(db, request_id)])
         log_event(db, request_id, "summarizer", "answer_sent", {"answer": answer, "status": status})
     intent = state["intent"]
     update_request(request_id, status=status, final_answer=answer,
