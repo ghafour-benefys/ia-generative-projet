@@ -12,7 +12,7 @@ from app.db.models import AuditLog
 EVENTS = frozenset({
     "llm_call", "llm_retry", "plan_created", "approval_requested",
     "approval_decided", "tool_called", "tool_failed", "answer_sent", "invented_value_rejected",
-    "invalid_value_rejected", "contact_resolved", "plan_step_dropped",
+    "invalid_value_rejected", "contact_resolved", "plan_step_dropped", "plan_date_corrected",
 })
 
 _logger = logging.getLogger("agent.audit")

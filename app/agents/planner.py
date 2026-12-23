@@ -20,6 +20,9 @@ from app.tools.base import REGISTRY
 MAX_PLANNING_ATTEMPTS = 2
 AGENT_COMPLETED_ARGS = {"email.draft": {"subject", "body"}}
 CODE_ONLY_ENTITIES = {"date_text"}
+# Dates calculées par le code : (intention, outil) -> arguments repris de l'intention.
+DATE_ARGS = {("creer_tache", "tasks.create"): ("due_date",),
+             ("generer_rapport", "reports.generate"): ("period_start", "period_end")}
 
 
 class Attempt(NamedTuple):
@@ -44,6 +47,37 @@ def make_plan(intent: Intent, raw_message: str, history: list[dict], *,
     user = f"{wrap_context(context)}\n{format_history(raw_message, history)}"
     plan = call_structured(load_prompt("planner", catalogue=catalogue()), user, Plan, logger=logger)
     return sanitize_plan(plan)
+
+
+def _dated_args(step: Step, intent: Intent) -> tuple[dict, list[dict]]:
+    """Arguments de l'étape avec les dates de l'intention, et la liste des corrections."""
+    args, corrections = dict(step.args), []
+    for name in DATE_ARGS.get((intent.intent.value, step.tool), ()):
+        value = getattr(intent.entities, name)
+        wanted, current = (value.isoformat() if value else None), step.args.get(name)
+        if (None if current is None else str(current)) == wanted:
+            continue
+        corrections.append({"step_id": step.id, "arg": name, "from": current, "to": wanted})
+        args.pop(name, None)
+        if wanted:
+            args[name] = wanted
+    return args, corrections
+
+
+def impose_dates(plan: Plan, intent: Intent) -> tuple[Plan, tuple[dict, ...]]:
+    """Échéance d'une tâche créée et période d'un rapport : celles que le code a calculées.
+
+    Le planificateur ne choisit pas ces dates ; une date qu'il ajoute sans que l'intention
+    en porte une est retirée.
+    """
+    steps, corrections = [], []
+    for step in plan.steps:
+        args, changed = _dated_args(step, intent)
+        steps.append(step.model_copy(update={"args": args}) if changed else step)
+        corrections.extend(changed)
+    if not corrections:
+        return plan, ()
+    return plan.model_copy(update={"steps": steps}), tuple(corrections)
 
 
 def step_refs(step: Step) -> dict[str, int]:
@@ -101,19 +135,22 @@ def validate_plan(plan: Plan) -> str | None:
 
 def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
                   logger: EventLogger | None = None,
-                  check: Callable[[Plan], str | None] | None = None
-                  ) -> list[Attempt]:
+                  check: Callable[[Plan], str | None] | None = None,
+                  on_date_fix: Callable[[dict], None] | None = None) -> list[Attempt]:
     """Planifie, puis replanifie une fois si le plan est refusé ; renvoie chaque essai.
 
     Dans l'ordre : retrait des étapes dont l'outil n'est pas permis pour l'intention, plan
-    restant bien formé, plafonds de longueur et de répétition, puis `check` (valeurs
-    inventées). Le dernier essai est celui qui compte.
+    restant bien formé, dates reprises de l'intention, plafonds de longueur et de répétition,
+    puis `check` (valeurs inventées). Le dernier essai est celui qui compte.
     """
     attempts: list[Attempt] = []
     error = None
     for _ in range(MAX_PLANNING_ATTEMPTS):
         proposed = make_plan(intent, raw_message, history, error=error, logger=logger)
         plan, dropped, error = enforce_policy(proposed, intent.intent)
+        plan, corrections = impose_dates(plan, intent)
+        for correction in corrections if on_date_fix else ():
+            on_date_fix(correction)
         error = (error or validate_plan(plan) or limits_error(plan, intent.intent)
                  or (check(plan) if check else None))
         attempts.append(Attempt(plan, error, dropped))
@@ -124,9 +161,11 @@ def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
 
 def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
                     logger: EventLogger | None = None,
-                    check: Callable[[Plan], str | None] | None = None) -> Attempt:
+                    check: Callable[[Plan], str | None] | None = None,
+                    on_date_fix: Callable[[dict], None] | None = None) -> Attempt:
     """Renvoie le dernier essai ; s'il reste refusé, son anomalie devient le message d'échec."""
-    last = plan_attempts(intent, raw_message, history, logger=logger, check=check)[-1]
+    last = plan_attempts(intent, raw_message, history, logger=logger, check=check,
+                         on_date_fix=on_date_fix)[-1]
     if last.error is None:
         return last
     return last._replace(error=f"Plan invalide après une replanification : {last.error}")
@@ -141,6 +180,12 @@ def _log_dropped(request_id: str, intent: Intent, dropped: tuple[Step, ...]) -> 
                        "reason": f"outil non permis pour une demande « {intent.intent.value} »"})
 
 
+def _log_date_fix(request_id: str, correction: dict) -> None:
+    """Consigne au journal une date du plan remplacée par celle que le code a calculée."""
+    with session_scope() as db:
+        log_event(db, request_id, "planner", "plan_date_corrected", correction)
+
+
 def _grounding_error(plan: Plan, state: AgentState) -> str | None:
     """Anomalie si le plan utilise une adresse, un identifiant ou un client inventé."""
     with session_scope() as db:
@@ -152,9 +197,11 @@ def planner_node(state: AgentState) -> dict:
     """Nœud du graphe : remplit `plan`, ou `error` si aucun plan valide n'est obtenu."""
     request_id, intent = state["request_id"], state["intent"]
     try:
-        plan, error, dropped = plan_with_retry(intent, state["raw_message"], state["history"],
-                                               logger=llm_logger(request_id, "planner"),
-                                               check=lambda plan: _grounding_error(plan, state))
+        plan, error, dropped = plan_with_retry(
+            intent, state["raw_message"], state["history"],
+            logger=llm_logger(request_id, "planner"),
+            check=lambda plan: _grounding_error(plan, state),
+            on_date_fix=lambda correction: _log_date_fix(request_id, correction))
     except (LLMOutputError, LLMUnavailableError) as exc:
         plan, error, dropped = Plan(steps=[], summary=""), f"Planification impossible : {exc}", ()
     _log_dropped(request_id, intent, dropped)

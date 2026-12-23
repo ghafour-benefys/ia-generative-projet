@@ -64,3 +64,66 @@ def test_references_et_contenu_d_email_completes_plus_tard_toleres():
         Step(id=2, tool="email.draft", args={"to": "$1.results.0.email"}, depends_on=[1]),
         Step(id=3, tool="email.send", args={"draft_id": "$2.draft_id"}, depends_on=[2])])
     assert validate_plan(plan) is None
+
+
+def _intent_dates(intent, **entities):
+    from app.schemas import Entities, Intent
+    return Intent(intent=intent, confidence=0.9, entities=Entities(**entities))
+
+
+def _plan_dates(tool, **args):
+    from app.schemas import Plan, Step
+    return Plan(steps=[Step(id=1, tool=tool, args=args)], summary="")
+
+
+def test_periode_du_rapport_imposee_par_l_intention():
+    """Le planificateur recopie parfois une autre semaine : la période calculée par le code prime."""
+    from app.agents.planner import impose_dates
+    intent = _intent_dates("generer_rapport", report_type="activite",
+                           period_start="2026-12-21", period_end="2026-12-23")
+    plan = _plan_dates("reports.generate", report_type="activite",
+                       period_start="2026-12-14", period_end="2026-12-20")
+    fixed, corrections = impose_dates(plan, intent)
+    assert fixed.steps[0].args == {"report_type": "activite", "period_start": "2026-12-21",
+                                   "period_end": "2026-12-23"}
+    assert corrections == ({"step_id": 1, "arg": "period_start", "from": "2026-12-14", "to": "2026-12-21"},
+                           {"step_id": 1, "arg": "period_end", "from": "2026-12-20", "to": "2026-12-23"})
+
+
+def test_echeance_inventee_par_le_planificateur_retiree():
+    from app.agents.planner import impose_dates
+    intent = _intent_dates("creer_tache", title="Relancer Atlas")
+    fixed, corrections = impose_dates(_plan_dates("tasks.create", title="Relancer Atlas",
+                                                  due_date="2026-12-31"), intent)
+    assert fixed.steps[0].args == {"title": "Relancer Atlas"}
+    assert corrections == ({"step_id": 1, "arg": "due_date", "from": "2026-12-31", "to": None},)
+
+
+def test_dates_conformes_ou_autre_outil_inchanges():
+    from app.agents.planner import impose_dates
+    intent = _intent_dates("creer_tache", title="Relancer Atlas", due_date="2026-12-25")
+    plan = _plan_dates("tasks.create", title="Relancer Atlas", due_date="2026-12-25")
+    assert impose_dates(plan, intent) == (plan, ())
+    autre = _plan_dates("tasks.update", task_id=7, fields={"due_date": "2027-01-10"})
+    assert impose_dates(autre, _intent_dates("maj_enregistrement", record_id="7")) == (autre, ())
+
+
+def test_graphe_periode_corrigee_et_journalisee():
+    from app import llm
+    from app.db.models import Report
+    from app.db.session import session_scope
+    from app.fake_llm import FakeLLM
+    from sqlalchemy import select
+    from tests.graph_helpers import events, request_row, submit
+    llm.set_llm(FakeLLM([
+        {"intent": "generer_rapport", "confidence": 0.9, "entities": {
+            "report_type": "activite", "period_start": "2026-11-01", "period_end": "2026-11-30"}},
+        {"summary": "Rapport", "steps": [{"id": 1, "tool": "reports.generate", "args": {
+            "report_type": "activite", "period_start": "2026-10-01", "period_end": "2026-10-31"}}]}]))
+    request_id = submit("Fais-moi le rapport d'activité du 01/11/2026 au 30/11/2026")
+    assert request_row(request_id).status == "done"
+    with session_scope() as db:
+        report = db.scalars(select(Report)).one()
+        assert (report.period_start.isoformat(), report.period_end.isoformat()) == (
+            "2026-11-01", "2026-11-30")
+    assert events(request_id).count(("planner", "plan_date_corrected")) == 2
