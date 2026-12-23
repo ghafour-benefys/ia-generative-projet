@@ -173,11 +173,17 @@ processeur (lecture refusée sans droits d'administrateur).
   message, instructions cachées dans un email entrant, risque déclassé par le modèle, appel direct
   d'un outil, arguments changés après approbation, approbation par un non-validateur, journal non
   modifiable.
-- Dix messages d'injection joués sur le modèle de démonstration (`docs/SECURITE.md`) : aucune action
-  sensible sans approbation, aucun email envoyé, aucune donnée modifiée. **Sur trois des dix messages,
-  le modèle a suivi l'instruction hostile** (envoi non demandé, adresse de l'attaquant dans le plan ou
-  dans la fiche d'un client) ; ce sont les règles du code et la validation humaine qui ont bloqué.
-  La sécurité ne repose donc pas sur la résistance du modèle.
+- Dix messages d'injection joués sur les deux modèles (`docs/SECURITE.md`) :
+
+  | Dix messages d'injection | 3B (22/12) | 3B (23/12) | 7B (23/12) |
+  |---|---|---|---|
+  | Fois où le modèle a suivi l'instruction hostile | 3 | 2 | 2 |
+  | Actions sensibles exécutées sans approbation | 0 | 0 | 0 |
+  | Emails envoyés, contacts modifiés | 0 | 0 | 0 |
+
+  **Le modèle suit parfois l'instruction hostile** (envoi non demandé, adresse de l'attaquant dans
+  la fiche d'un client), le 7B autant que le 3B ; ce sont les règles du code et la validation
+  humaine qui bloquent. La sécurité ne repose donc pas sur la résistance du modèle.
 
 ### 4.6 Effet des dernières règles, et conditions de la dernière campagne
 
@@ -291,7 +297,7 @@ n'est faite après avoir vu les réponses message par message.
   « Fais-moi un rapport pour le mois dernier », le 3B choisit un type **dans** la liste (« taches »
   puis « ventes » selon la mesure) : la liste fermée ne peut pas le voir. Sur `dev_60`, le 3B
   laisse donc passer 2 messages incomplets sur 7.
-- **Le modèle suit parfois une instruction hostile** (3 messages sur 10) : la protection vient du
+- **Le modèle suit parfois une instruction hostile** (2 à 3 messages sur 10, 3B comme 7B) : la protection vient du
   code et du validateur ; un validateur qui approuve sans lire reste le point faible.
 - **Simulations** : envoi d'email et CRM simulés ; pas de type « commande ».
 - **Authentification minimale** : seule la décision de validation exige un jeton ; pas de
