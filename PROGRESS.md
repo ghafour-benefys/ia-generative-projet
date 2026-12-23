@@ -161,6 +161,26 @@ API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s
   vrai modèle) ; `.venv\Scripts\python scripts\injection_probe.py --model qwen2.5:3b` (10 injections) ;
   `.venv\Scripts\python eval\run_eval.py eval\dev_60.jsonl --model qwen2.5:7b` (environ 50 minutes).
 
+## Dernier tour de corrections (2026-12-23) : EN COURS, suspendu faute de secteur
+Demande de l'humain en six points. État à 10 h 45 :
+- **Point 6 — `.env` : FAIT** (commit dd00406). `git log --all -- .env` ne renvoie rien ; `.env.example` ne
+  contient que des valeurs `change-me` ; `tests/test_secrets.py`.
+- **Point 3 — type de rapport : FAIT** (commit e511541). Liste fermée du code ; limite décrite dans
+  `docs/RAPPORT.md` : une valeur devinée mais présente dans la liste n'est pas détectée.
+- **Point 2 — appels du 3B au-delà de 120 s : FAIT** (commit 79e8f26). Cause : génération sans fin du
+  planificateur (800 jetons sur 800). Corrections : nombre d'étapes borné dans le schéma par intention,
+  plafond à 500 jetons, pas de relance d'une sortie tronquée, message clair et statut `failed`.
+  Reste ouvert : « Liste les tâches de Sara » échoue encore sur le 3B (deux appels à `tasks.list`).
+- Hors points : dates du plan imposées par le code (commit bca1871).
+- **Point 1 — recul du F1 du 7B : EN COURS.** Cause confirmée (DECISIONS 100). Trois candidats essayés sur
+  les dix messages touchés (DECISIONS 102), aucun appliqué. Reste : passer le candidat 3
+  (`eval/resultats/tour2/point1/candidat3_router.md`) sur les 60 messages avec le 7B et le 3B, comparer au
+  prompt actuel sur le 3B, puis appliquer ou présenter les deux chiffres.
+- **Point 4 — injections sur le 7B : À FAIRE** (vrai modèle).
+- **Point 5 — mesure propre : À FAIRE** (vrai modèle, secteur, mémoire dégagée).
+- Blocage : portable sur batterie depuis 02 h 02 (18 % à 10 h 40). Voir DECISIONS 103.
+- Vérification : `.venv\Scripts\python -m pytest` (444 tests, FakeLLM).
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.

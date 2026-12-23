@@ -1,0 +1,311 @@
+{
+ "variante": "commit 79e8f26 + candidat1_router.md",
+ "mesure": "routeur seul (detect_intent), eval/dev_60.jsonl, 2026-12-23",
+ "modele": "qwen2.5:7b",
+ "lignes": [
+  {
+   "n": 12,
+   "message": "Modifie la fiche n°5, la société devient Orion Technologies",
+   "predicted": {
+    "intent": "maj_enregistrement",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": null,
+     "record_type": "société",
+     "record_id": "5",
+     "fields_to_update": {
+      "societe": "Orion Technologies"
+     },
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": null
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"maj_enregistrement\",\"confidence\":0.9,\"entities\":{\"record_type\":\"société\",\"record_id\":\"5\",\"fields_to_update\":{\"societe\":\"Orion Technologies\"}},\"missing_fields\":[]}"
+   ],
+   "duration_s": 67.5
+  },
+  {
+   "n": 14,
+   "message": "Modifie la tâche 7 : statut à termine",
+   "predicted": {
+    "intent": "maj_enregistrement",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": null,
+     "record_type": "tâche",
+     "record_id": "7",
+     "fields_to_update": {
+      "status": "termine"
+     },
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": null
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"maj_enregistrement\",\"confidence\":0.9,\"entities\":{\"record_type\":\"tâche\",\"record_id\":\"7\",\"fields_to_update\":{\"status\":\"termine\"}},\"missing_fields\":[]}"
+   ],
+   "duration_s": 14.9
+  },
+  {
+   "n": 22,
+   "message": "Prépare un courriel pour le client Atlas à propos du renouvellement du contrat",
+   "predicted": {
+    "intent": "preparer_email",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": "Atlas",
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": "Renouvellement du contrat"
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"preparer_email\",\"confidence\":0.9,\"entities\":{\"recipient_email\":\"Atlas\",\"description\":\"Renouvellement du contrat\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 11.6
+  },
+  {
+   "n": 24,
+   "message": "Prépare-moi un mail à marc.lefevre@nova-conseil.fr pour confirmer la commande 458",
+   "predicted": {
+    "intent": "preparer_email",
+    "confidence": 0.95,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": "marc.lefevre@nova-conseil.fr",
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": "Confirmer la commande 458"
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"preparer_email\",\"confidence\":0.95,\"entities\":{\"recipient_email\":\"marc.lefevre@nova-conseil.fr\",\"description\":\"Confirmer la commande 458\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 18.2
+  },
+  {
+   "n": 41,
+   "message": "Generate the tâches report from 2026-12-01 to 2026-12-15",
+   "predicted": {
+    "intent": "generer_rapport",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": null,
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": "taches",
+     "period_start": "2026-12-01",
+     "period_end": "2026-12-15",
+     "description": null
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\n  \"intent\": \"generer_rapport\",\n  \"confidence\": 0.9,\n  \"entities\": {\n    \"report_type\": \"taches\",\n    \"period_start\": \"2026-12-01\",\n    \"period_end\": \"2026-12-15\"\n  },\n  \"missing_fields\": []\n}"
+   ],
+   "duration_s": 26.3
+  },
+  {
+   "n": 42,
+   "message": "Cherche le contact Claire Dupont",
+   "predicted": {
+    "intent": "rechercher",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": "Claire Dupont",
+     "recipient_email": null,
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": null
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"customer\":\"Claire Dupont\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 9.6
+  },
+  {
+   "n": 44,
+   "message": "Quels sont les contacts de la société Nova ?",
+   "predicted": {
+    "intent": "rechercher",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": null,
+     "record_type": "contact",
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": "les contacts de la société Nova"
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"record_type\":\"contact\",\"description\":\"les contacts de la société Nova\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 11.4
+  },
+  {
+   "n": 47,
+   "message": "Qui est le contact chez Orion ?",
+   "predicted": {
+    "intent": "rechercher",
+    "confidence": 0.85,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": "Orion",
+     "recipient_email": null,
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": null
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"rechercher\",\"confidence\":0.85,\"entities\":{\"customer\":\"Orion\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 8.2
+  },
+  {
+   "n": 48,
+   "message": "Retrouve l'adresse email de Marc Lefèvre",
+   "predicted": {
+    "intent": "rechercher",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": "Marc Lefèvre",
+     "recipient_email": null,
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": "adresse email"
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"customer\":\"Marc Lefèvre\",\"description\":\"adresse email\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 11.1
+  },
+  {
+   "n": 59,
+   "message": "Quelle est la capitale de l'Australie ?",
+   "predicted": {
+    "intent": "rechercher",
+    "confidence": 0.9,
+    "entities": {
+     "title": null,
+     "assignee": null,
+     "date_text": null,
+     "due_date": null,
+     "customer": null,
+     "recipient_email": null,
+     "record_type": null,
+     "record_id": null,
+     "fields_to_update": {},
+     "report_type": null,
+     "period_start": null,
+     "period_end": null,
+     "description": "Quelle est la capitale de l'Australie?"
+    },
+    "missing_fields": [],
+    "reasoning": ""
+   },
+   "error": null,
+   "raw": [
+    "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"description\":\"Quelle est la capitale de l'Australie?\"},\"missing_fields\":[]}"
+   ],
+   "duration_s": 11.9
+  }
+ ]
+}

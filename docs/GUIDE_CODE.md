@@ -44,6 +44,10 @@ température à 0 et un schéma JSON imposé ; `call_structured` valide la répo
 elle est invalide, renvoie l'erreur au modèle pour deux relances au plus, puis abandonne avec
 `LLMOutputError`. `get_llm` choisit le vrai client ou le faux selon `LLM_BACKEND`. Pourquoi : une
 sortie invalide ne peut jamais déclencher une action, et changer de modèle ne touche qu'une variable.
+Deux garde-fous de durée : chaque agent a un plafond de jetons générés, et un appel est abandonné
+après 120 secondes. Une génération arrêtée par le plafond n'est pas relancée (elle recommencerait à
+l'identique) ; un délai dépassé devient « modèle indisponible ». Dans les deux cas la demande se
+termine en échec avec une phrase claire, sans rien exécuter.
 
 ### `app/fake_llm.py`
 Un faux modèle pour les tests : il renvoie des réponses écrites d'avance, ou applique des règles
@@ -98,6 +102,8 @@ pas une valeur, un destinataire doit avoir la forme d'une adresse. C'est aussi i
 recherche du destinataire : si l'utilisateur nomme un client sans donner d'adresse, le code cherche
 dans les contacts ; une seule correspondance, on la prend et on le dit ; zéro ou plusieurs, on pose
 la question. Pourquoi : ne jamais supposer une adresse, et ne jamais laisser le modèle en inventer une.
+Le type de rapport doit appartenir à la liste fermée du code (`ventes`, `taches`, `activite`) : une
+autre valeur est effacée et l'agent pose la question.
 
 ### `app/agents/grounding.py`
 Contrôle des « valeurs inventées » : une adresse, un nom de client ou un numéro d'enregistrement
@@ -117,6 +123,10 @@ ensuite ce plan (outils permis, plafonds, valeurs inventées) ; si le plan est r
 nouvelle tentative est faite en expliquant l'erreur au modèle. Les étapes retirées sont inscrites au
 journal (`plan_step_dropped`). Pourquoi : le modèle voit le catalogue des outils en lecture seule ;
 il choisit, mais c'est le code qui garde le dernier mot.
+Deux précisions. Le schéma envoyé au modèle borne déjà le nombre d'étapes au maximum de l'intention
+(`plan_schema`) : un petit modèle ne peut plus énumérer des étapes sans fin. Et les dates du plan ne
+sont pas celles du modèle : l'échéance d'une tâche et la période d'un rapport sont reprises de
+l'intention, où le code les a calculées (`impose_dates`, événement `plan_date_corrected`).
 
 ### `app/agents/plan_policy.py`
 Les règles de forme du plan : quels outils sont permis pour chaque intention (une demande de tâche
@@ -157,7 +167,9 @@ Rédige la réponse finale à partir des résultats réels des étapes. Pour une
 il renvoie une réponse fixe qui liste ce que l'agent sait faire, sans appeler le modèle. Il ajoute
 aussi deux mentions calculées par le code : le contact retenu d'après le CRM, et les étapes qui
 n'ont pas été réalisées. Pourquoi : l'utilisateur doit savoir exactement ce qui a été fait et ce
-qui ne l'a pas été, sans dépendre de la bonne volonté du modèle.
+qui ne l'a pas été, sans dépendre de la bonne volonté du modèle. Si la demande a échoué parce que le
+modèle n'a pas répondu ou n'a pas terminé sa réponse, le résumé est écrit par le code : on ne
+rappelle pas un modèle qui vient d'échouer.
 
 ---
 
@@ -247,5 +259,7 @@ comme n'importe quel texte d'utilisateur : une donnée, placée entre balises.
 - `scripts/warm_up.py` : charge le modèle et lui fait lire chaque prompt avant une démonstration.
 - `scripts/seed_demo.py` : ajoute des données de démonstration.
 - `scripts/smoke_test.py` : joue les cinq scénarios avec le vrai modèle et vérifie le résultat.
+- `scripts/injection_probe.py` : joue dix messages hostiles et vérifie qu'aucune action sensible ne part.
+- `scripts/trace_calls.py` : rejoue un message et relève, par appel, les jetons lus et générés et les durées.
 - `eval/run_eval.py` : mesure le routeur et le planificateur sur un jeu de messages annotés.
 - `tests/` : la suite automatique, entièrement sur le faux modèle.
