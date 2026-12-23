@@ -141,29 +141,57 @@ renommé `subset_20_vu.jsonl` et ne sert plus de jeu de test.
 
 ### 4.4 Vitesse
 
-Mesure du 2026-12-22, mémoire saturée (moins de 700 Mo libres), prompts déjà lus par l'échauffement.
+Les cinq scénarios de démonstration, trois passages par modèle, prompts déjà lus par l'échauffement.
+Deux campagnes, toutes deux sur secteur :
 
-| Mesure | 7B | 3B |
-|---|---|---|
-| Un scénario de démonstration, durée médiane | 46,2 s | 23,1 s |
-| Un scénario de démonstration, pire durée | 106,0 s | 57,8 s |
-| Les 5 scénarios, temps passé dans le modèle | 251 à 281 s | 131 à 141 s |
-| Un message de `dev_60` (routeur + plan), médiane / pire | 43,8 s / 156,7 s | 30,4 s / 146,3 s |
-| Échauffement | 270 s | 139 s |
-| Mémoire occupée par le modèle | 4,3 à 4,5 Go | 2,1 à 2,2 Go |
+| Mesure | 7B, mémoire saturée (22/12) | 7B, conditions propres (23/12) | 3B, mémoire saturée (22/12) | 3B, conditions propres (23/12) |
+|---|---|---|---|---|
+| Mémoire libre avant le chargement du modèle | 2 749 Mo | 3 737 Mo | 1 158 Mo | 3 765 Mo |
+| Un scénario, durée médiane | 46,2 s | 45,1 s | 23,1 s | 21,5 s |
+| Un scénario, pire durée | 106,0 s | 100,6 s | 57,8 s | 50,4 s |
+| Les 5 scénarios, temps passé dans le modèle | 251 à 281 s | 247 à 274 s | 131 à 141 s | 117 à 125 s |
+| Échauffement | 270 s | 250 s | 139 s | 120 s |
+| Mémoire occupée par le modèle | 4,3 à 4,5 Go | 3,4 à 4,5 Go | 2,1 à 2,2 Go | 2,3 Go |
 
-La cible du document (moins de 60 secondes par demande) est tenue par le 3B sur les cinq scénarios, et
-par le 7B sur trois des cinq (l'email approuvé prend 69 à 84 s, le rapport avec question 93 à 106 s).
+« Mémoire saturée » : 651 Mo libres au début de la campagne, d'autres applications ouvertes.
+« Conditions propres » : autres applications fermées, batterie pleine, de 22 h 27 à 22 h 54.
+
+**L'effet de la mémoire est réel mais petit** : 7 % de gagné sur la médiane du 3B, 2 % sur celle du
+7B. Le 7B occupe à lui seul 4,4 Go ; même avec tout le reste fermé, il reste en moyenne moins de 550 Mo
+libres pendant ses passages.
+
+**L'effet de la charge de la batterie est plus fort.** Une troisième série, mémoire dégagée mais
+batterie en charge (58 % → 91 %), est plus lente que la campagne « mémoire saturée » : 29,3 s de
+médiane pour le 3B (+36 % par rapport aux conditions propres), 48,7 s pour le 7B (+8 %). Le
+processeur tournait alors à 74–88 % de sa fréquence maximale, contre 92–99 % batterie pleine. Pour
+une démonstration : arriver batterie pleine et rester branché.
+
+La cible du document (moins de 60 secondes par demande) est tenue par le 3B sur les cinq scénarios,
+et par le 7B sur trois des cinq (l'email approuvé prend 71 à 81 s, le rapport avec question 90 à
+101 s).
 
 Une cause de lenteur a été isolée plus tôt : la première lecture du prompt de chaque agent coûte
 environ 45 secondes sur le 7B, puis 0,2 seconde (899 jetons lus en 46,5 s, puis en 0,2 s). Le script
 `scripts/warm_up.py` fait cette première lecture avant la démonstration.
 
-Un appel au modèle est abandonné après 120 secondes ; l'agent répond alors que le modèle est
-indisponible et n'exécute rien. C'est arrivé deux fois sur 60 messages avec le 3B, jamais avec le 7B.
+**Appels de plus de 120 secondes (3B).** Un appel au modèle est abandonné après 120 secondes ;
+la demande est alors marquée en échec, avec un message clair, et rien n'est exécuté. C'est arrivé
+deux fois sur 60 messages avec le 3B le 22/12. La cause, relevée appel par appel
+(`scripts/trace_calls.py`) : le planificateur énumérait des étapes sans s'arrêter, jusqu'au plafond
+de 800 jetons ; à 6 à 7,5 jetons par seconde, cela prend 107 à 152 secondes. Le prompt était bien
+en cache et la mémoire n'était pas en cause. Corrections : le schéma borne le nombre d'étapes selon
+la demande, le plafond passe à 500 jetons, une sortie tronquée n'est plus relancée. Sur le passage
+suivant de `dev_60` avec le 3B : aucun appel abandonné, 44,6 s au pire (146,3 s avant).
 
-Non mesuré : la vitesse sur une machine dont la mémoire est dégagée, et la température du
-processeur (lecture refusée sans droits d'administrateur).
+| Un message de `dev_60` (routeur + plan) | 7B | 3B |
+|---|---|---|
+| Médiane / pire, 22/12 | 43,8 s / 156,7 s | 30,4 s / 146,3 s |
+| Médiane / pire, 23/12 (prompt candidat, section 4.7) | 41,5 s / 115,8 s | 22,95 s / 44,6 s |
+
+Les passages de `dev_60` du 23/12 n'ont pas tourné en conditions propres : celui du 7B entièrement
+sur batterie, celui du 3B sur secteur mais batterie en charge et 548 Mo libres avant le chargement.
+
+Non mesuré : la température du processeur (lecture refusée sans droits d'administrateur).
 
 ### 4.5 Sécurité
 
@@ -284,6 +312,9 @@ n'est faite après avoir vu les réponses message par message.
 
 - **Vitesse** : sans carte graphique, une demande prend de six secondes (réponse fixe) à plus d'une
   minute et demie selon le modèle et la demande ; au-delà de 120 secondes pour un appel, elle est abandonnée.
+  Batterie en charge, le 3B est un tiers plus lent.
+- **Une demande simple échoue encore sur le 3B** : à « Liste les tâches de Sara », il appelle deux
+  fois `tasks.list` ; le code refuse le plan et la demande échoue sans rien exécuter.
 - **Taille des jeux de mesure** : 60 messages de mise au point, un seul passage par modèle. Un
   message pèse entre 2 et 20 points selon la mesure ; les écarts entre modèles sont des tendances.
 - **Titre de tâche inventé (3B)** : à « Ajoute une tâche pour Sara », la demande ne dit pas quoi

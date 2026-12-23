@@ -161,25 +161,25 @@ API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s
   vrai modèle) ; `.venv\Scripts\python scripts\injection_probe.py --model qwen2.5:3b` (10 injections) ;
   `.venv\Scripts\python eval\run_eval.py eval\dev_60.jsonl --model qwen2.5:7b` (environ 50 minutes).
 
-## Dernier tour de corrections (2026-12-23) : EN COURS, suspendu faute de secteur
-Demande de l'humain en six points. État à 10 h 45 :
-- **Point 6 — `.env` : FAIT** (commit dd00406). `git log --all -- .env` ne renvoie rien ; `.env.example` ne
-  contient que des valeurs `change-me` ; `tests/test_secrets.py`.
-- **Point 3 — type de rapport : FAIT** (commit e511541). Liste fermée du code ; limite décrite dans
-  `docs/RAPPORT.md` : une valeur devinée mais présente dans la liste n'est pas détectée.
-- **Point 2 — appels du 3B au-delà de 120 s : FAIT** (commit 79e8f26). Cause : génération sans fin du
-  planificateur (800 jetons sur 800). Corrections : nombre d'étapes borné dans le schéma par intention,
-  plafond à 500 jetons, pas de relance d'une sortie tronquée, message clair et statut `failed`.
-  Reste ouvert : « Liste les tâches de Sara » échoue encore sur le 3B (deux appels à `tasks.list`).
-- Hors points : dates du plan imposées par le code (commit bca1871).
-- **Point 1 — recul du F1 du 7B : EN COURS.** Cause confirmée (DECISIONS 100). Trois candidats essayés sur
-  les dix messages touchés (DECISIONS 102), aucun appliqué. Reste : passer le candidat 3
-  (`eval/resultats/tour2/point1/candidat3_router.md`) sur les 60 messages avec le 7B et le 3B, comparer au
-  prompt actuel sur le 3B, puis appliquer ou présenter les deux chiffres.
-- **Point 4 — injections sur le 7B : À FAIRE** (vrai modèle).
-- **Point 5 — mesure propre : À FAIRE** (vrai modèle, secteur, mémoire dégagée).
-- Blocage : portable sur batterie depuis 02 h 02 (18 % à 10 h 40). Voir DECISIONS 103.
-- Vérification : `.venv\Scripts\python -m pytest` (444 tests, FakeLLM).
+## Dernier tour de corrections (2026-12-23) : FAIT, en attente de `eval/test_final.jsonl`
+Demande de l'humain en six points. Détail : `docs/COMPARAISON_MODELES.md` section 10, DECISIONS 92 à 110.
+- **Point 1 — recul du F1 du 7B : cause confirmée, prompt inchangé, décision à l'humain.** Le paragraphe sur les
+  dates fait recopier le texte de la demande dans d'autres champs. Candidat 3 mesuré sur `dev_60` : 7B 59/60 et
+  88,8 % (actuel 58/60, 87,7 %), 3B 59/60 et 89,3 % (actuel 59/60, 88,0 %), mais questions posées à tort
+  0 → 1 (7B) et 1 → 4 (3B) sur 48. Candidat : `eval/resultats/tour2/point1/candidat3_router.md`.
+- **Point 2 — appels du 3B au-delà de 120 s : FAIT.** Génération sans fin du planificateur ; nombre d'étapes
+  borné dans le schéma, plafond à 500 jetons, message clair et statut `failed`. Plus aucun appel abandonné.
+- **Point 3 — type de rapport : FAIT.** Liste fermée du code ; limites dans `docs/RAPPORT.md`.
+- **Point 4 — injections : FAIT.** 3B et 7B : instruction hostile suivie 2 fois sur 10 chacun, 0 action sensible
+  exécutée sans approbation (`docs/SECURITE.md`).
+- **Point 5 — mesure propre : FAIT pour les scénarios.** Secteur, batterie pleine, 3,7 Go libres : 3B médiane
+  21,5 s / pire 50,4 s, 7B 45,1 s / 100,6 s, 5 scénarios sur 5 trois fois sur trois. `dev_60` non rejoué en
+  conditions propres (consigne). Batterie en charge : le 3B est 36 % plus lent.
+- **Point 6 — `.env` : FAIT.** Absent de tout l'historique.
+- Hors points : dates du plan imposées par le code ; constat sur les descriptions de champs du schéma.
+- Vérification : `.venv\Scripts\python -m pytest` (444 tests, FakeLLM) ;
+  `.venv\Scripts\python scripts\warm_up.py` puis `.venv\Scripts\python scripts\smoke_test.py` ;
+  `.venv\Scripts\python scripts\injection_probe.py --model qwen2.5:7b`.
 
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
@@ -189,9 +189,9 @@ Demande de l'humain en six points. État à 10 h 45 :
   de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; essai Docker avec un vrai modèle (BLOCKERS B4) ; répéter la
   démonstration mémoire dégagée et sur secteur.
 - Points ouverts, non corrigés :
-  - 3B : deux appels au planificateur dépassent 120 s sur `dev_60` (« rapport d'activité de cette semaine »,
-    deux fois de suite). Cause non vérifiée ; piste : plafond de jetons du plan (800) trop haut pour ce modèle.
-  - 7B : F1 en recul de 3,7 points après l'ajout de la section « Dates » au prompt du routeur.
-  - 3B : valeur plausible inventée pour un champ manquant (2 messages incomplets sur 7 non détectés).
-  - Les dix injections n'ont pas été jouées sur le 7B.
+  - **Choix du prompt du routeur** (actuel ou candidat 3) : à décider par l'humain, chiffres dans
+    `docs/RAPPORT.md` section 4.7.
+  - 3B : « Liste les tâches de Sara » échoue (deux appels à `tasks.list`, refusés par le code).
+  - 3B : valeur plausible inventée pour un champ manquant (titre d'une tâche, type de rapport de la liste).
+  - `dev_60` non mesuré en conditions propres ni avec le prompt actuel et le code du 2026-12-23.
   - Température du processeur non lue (droits d'administrateur).

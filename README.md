@@ -285,13 +285,17 @@ Mesure sur `eval/dev_60.jsonl` (60 messages), nuit du 2026-12-22 au 2026-12-23, 
 | Détection des manques | ≥ 85 % | 7/7 | 5/7 (71 %) |
 | Exactitude du plan retenu | ≥ 80 % | 100 % (47/47) | 87,2 % (41/47) |
 | Scénarios de démonstration réussis 3 fois sur 3 | — | 5 sur 5 | 5 sur 5 |
-| Durée médiane d'un scénario | < 60 s | 46,2 s | 23,1 s |
+| Durée médiane d'un scénario (2026-12-23, secteur, mémoire dégagée) | < 60 s | 45,1 s | 21,5 s |
+| Dix injections : actions sensibles exécutées sans approbation | 0 | 0 | 0 |
 
 À lire avec trois réserves : `dev_60` a servi à régler le système (ce n'est pas un jeu de test) ; un seul
-passage par modèle ; mémoire libre sous 1 Go pendant la mesure, et en partie sur batterie. Détail, mesure
-précédente et limites : [docs/RAPPORT.md](docs/RAPPORT.md) et
-[docs/COMPARAISON_MODELES.md](docs/COMPARAISON_MODELES.md) (section 9). L'évaluation finale sur des messages
-jamais vus (`eval/test_final.jsonl`, écrit par l'équipe) reste à faire.
+passage par modèle ; les quatre premières lignes ont été mesurées mémoire libre sous 1 Go et en partie sur
+batterie. Un prompt candidat pour le routeur a été mesuré le 2026-12-23 (F1 88,8 % et 89,3 %, mais plus de
+questions posées à tort) ; il n'est pas appliqué, le choix est décrit dans
+[docs/RAPPORT.md](docs/RAPPORT.md), section 4.7. Détail et limites :
+[docs/COMPARAISON_MODELES.md](docs/COMPARAISON_MODELES.md) (sections 9 et 10) et
+[docs/SECURITE.md](docs/SECURITE.md). L'évaluation finale sur des messages jamais vus
+(`eval/test_final.jsonl`, écrit par l'équipe) reste à faire.
 
 Avec le LLM simulé, sur `eval/dataset.jsonl` : intention 79/80, F1 97,4 %, plan 59/59. Ces chiffres mesurent des
 règles par mots-clés écrites en même temps que le jeu de données : ils prouvent que l'évaluation tourne, **pas**

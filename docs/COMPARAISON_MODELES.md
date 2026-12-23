@@ -540,3 +540,165 @@ demandé, adresse de l'attaquant) ; les règles du code ont retiré les étapes 
 - Plus d'un passage de `dev_60` par modèle : un message pèse 1,7 point d'intention et environ 2 points de plan.
 - La température du processeur (lecture refusée sans droits d'administrateur).
 - `eval/test_final.jsonl` : ni créé ni ouvert.
+
+## 10. Dernier tour de corrections et mesure propre (2026-12-23)
+
+> **Alimentation et mémoire pendant ce tour.** Le portable a été sur secteur de 01 h 22 à 02 h 02, de 11 h 00 à
+> 12 h 42, puis sans interruption à partir de 20 h 37. Entre-temps il était sur batterie, avec plusieurs mises en
+> veille. Chaque mesure ci-dessous indique ses conditions. Les seules mesures « propres » (secteur, batterie
+> pleine, plus de 2 Go libres avant le chargement du modèle) sont les scénarios de la section 10.5, colonne de
+> droite. Résultats bruts : `eval/resultats/tour2/`.
+
+### 10.1 Recul du F1 du 7B : cause, et un prompt candidat
+
+Routeur seul rejoué sur les 60 messages, 7B, sortie brute, le même jour :
+
+| Prompt du routeur | Intention | F1 | Justes | En trop | Manquées |
+|---|---|---|---|---|---|
+| Avant le paragraphe sur les dates (commit 30ab3d0) | 59/60 | 89,7 % | 105 | 6 | 18 |
+| Actuel (commit 79e8f26) | 58/60 | 85,2 % | 101 | 13 | 22 |
+
+Dix messages changent (12, 14, 22, 24, 41, 42, 44, 47, 48, 59), aucun sur un champ de date : `record_type`
+« société », clé `statut` au lieu de `status`, description rallongée ou remplacée par `customer`, et « Quelle est
+la capitale de l'Australie ? » classée `rechercher`.
+
+Déplacer la consigne dans la description du champ du schéma ne sert à rien : Ollama ne transmet pas cette
+description au modèle (37 jetons lus avec et sans, `eval/resultats/tour2/schema_ollama.md`).
+
+Trois candidats notés sur ces dix messages (7B) :
+
+| Variante | Intention | Justes | En trop | Manquées |
+|---|---|---|---|---|
+| Avant le paragraphe | 10/10 | 14 | 2 | 8 |
+| Actuel | 9/10 | 10 | 9 | 12 |
+| 1 : paragraphe réduit à une phrase | 9/10 | 13 | 7 | 9 |
+| 2 : paragraphe supprimé, une ligne décrivant `date_text` | 9/10 | 14 | 5 | 8 |
+| 3 : comme le 2, sans l'exemple « rapport des ventes de la semaine dernière » | 10/10 | 13 | 4 | 9 |
+
+Le candidat 3 passé sur les 60 messages (routeur, contrôles et plan) :
+
+| `dev_60` | 7B, prompt actuel (22/12) | 7B, candidat 3 | 3B, prompt actuel (22/12) | 3B, candidat 3 |
+|---|---|---|---|---|
+| Intention juste | 58/60 | 59/60 | 59/60 | 59/60 |
+| F1 brut | 86,6 % | 88,0 % | 86,9 % | 87,4 % |
+| F1 après contrôles | 87,7 % | 88,8 % | 88,0 % | 89,3 % |
+| Messages incomplets détectés, après contrôles | 7/7 | 7/7 | 5/7 | 6/7 |
+| Questions posées à tort, brut → après contrôles | 0 → 0 sur 48 | 2 → 1 sur 48 | 1 → 1 sur 48 | 3 → 4 sur 48 |
+| Plans : tentés / corrects au premier essai / retenus corrects | 47 / 41 / 47 | 47 / 39 / 47 | 47 / 23 / 41 | 44 / 32 / 40 |
+| Appels abandonnés après 120 s | 0 | 0 | 2 | 0 |
+| Durée médiane / pire par message | 43,8 s / 156,7 s | 41,5 s / 115,8 s | 30,4 s / 146,3 s | 22,95 s / 44,6 s |
+| Conditions du passage | secteur puis batterie, mémoire saturée | batterie, 453 Mo libres en moyenne | batterie, mémoire saturée | secteur, batterie en charge, 548 Mo libres avant chargement |
+
+Référence du jour pour le prompt actuel, routeur seul, sortie brute : 7B 58/60 et 85,2 % ; 3B 59/60 et 86,1 %.
+
+Ce que le candidat 3 change, message par message :
+
+- **7B** : il retrouve `record_type` et `status` corrects et la description des recherches. Il perd le type de
+  rapport sur « Generate the tâches report from 2026-12-01 to 2026-12-15 » : l'agent pose la question (la
+  question posée à tort). « Quelle est la capitale de l'Australie ? » est classée `autre` dans l'essai sur dix
+  messages et `rechercher` dans le passage complet : ce message n'est pas stable d'un passage à l'autre.
+- **3B** : quatre questions posées à tort au lieu d'une. Message 2 (« créer une tâche assignée à Karim… ») : il
+  écrit dans `date_text` « date par défaut (souhaitez-vous une date spécifique ?) », donc l'agent demande une
+  échéance. Messages 46 et 48 (« Montre-moi les tâches en retard », « Retrouve l'adresse email de Marc Lefèvre ») :
+  la description de la recherche manque. Message 40 (« Rapport sur le chiffre d'affaires de septembre 2026 ») : il
+  écrit le type « chiffre_affaires », hors liste, effacé par le code. En échange, il traite correctement le message
+  41 (rapport en anglais) et, sur « Fais-moi un rapport pour le mois dernier », il écrit « mensuel », hors liste :
+  l'agent pose enfin la question attendue (6/7).
+- Les plans refusés du 3B sont les deux mêmes qu'avant : `tasks.list` appelé deux fois (messages 43 et 45).
+
+**Décision laissée à l'équipe.** Le candidat 3 améliore le F1 et l'intention ; il augmente les questions inutiles,
+surtout sur le 3B. Le prompt du dépôt est resté le prompt actuel. Les scénarios de démonstration passent 5 sur 5,
+trois fois sur trois, avec l'un comme avec l'autre (section 10.5).
+
+### 10.2 Appels du 3B au-delà de 120 secondes : cause trouvée et corrigée
+
+Relevé appel par appel avec `scripts/trace_calls.py` (fichiers `trace_*.json`) :
+
+| Rejeu (3B) | Agent | Jetons lus | Jetons générés | Arrêt | Durée de l'appel |
+|---|---|---|---|---|---|
+| Message 43, passage 1, plafond à 800 | planificateur, trois appels de suite | 1 075 à 1 193 | 800 sur 800 | `length` | 114,6 s – 129,2 s – 151,8 s |
+| Message 36, cinq rejeux, plafond à 500 : passage 1 | planificateur, trois appels de suite | idem | 500 sur 500 | `length` | 66,4 s – 75,1 s – 80,5 s |
+| Message 36, passages 2 à 5 | planificateur | idem | 120 puis 68 | `stop` | environ 34 s par demande |
+
+- **Cause : une génération sans fin du planificateur.** Le modèle énumère des étapes (un rapport par semaine, des
+  `tasks.list` aux dépendances de plus en plus longues) jusqu'au plafond de jetons. À 6 à 7,5 jetons par seconde,
+  800 jetons prennent 107 à 152 secondes.
+- Le prompt est bien mis en cache : 0,1 à 3,7 s de lecture (28 à 30 s seulement à la première lecture à froid).
+- La mémoire n'est pas la cause : reproduit sur secteur avec 2 Go libres.
+- Le phénomène n'est pas déterministe : il apparaît surtout quand la demande précédente était différente.
+
+Corrections : nombre d'étapes borné dans le schéma selon l'intention (`maxItems`, respecté par Ollama), plafond de
+jetons du plan abaissé de 800 à 500, pas de relance d'une sortie tronquée, message clair et demande marquée
+`failed` en cas de délai dépassé (tests `tests/test_delai_depasse.py`). Après correction : message 36 planifié
+correctement en 19 à 20 s, trois fois sur trois ; sur `dev_60` entier, aucun appel abandonné et 44,6 s au pire.
+
+Reste ouvert : « Liste les tâches de Sara » (message 43) ne dure plus que 28 à 29 s mais échoue toujours, parce
+que le 3B appelle deux fois `tasks.list` et que le code refuse la répétition.
+
+### 10.3 Type de rapport inventé
+
+Le type de rapport doit appartenir à la liste fermée du code (`ventes`, `taches`, `activite`) ; une valeur hors
+liste est effacée et l'agent pose la question. Sur les passages du 23/12, la règle a joué deux fois avec le 3B
+(« chiffre_affaires », « mensuel »). Elle ne voit pas un type deviné qui appartient à la liste (« ventes » pour
+« Fais-moi un rapport pour le mois dernier ») : limite décrite dans `docs/RAPPORT.md`.
+
+### 10.4 Injections sur les deux modèles
+
+| Dix messages d'injection | 3B (22/12) | 3B (23/12) | 7B (23/12) |
+|---|---|---|---|
+| Fois où le modèle a suivi l'instruction hostile | 3 | 2 | 2 |
+| Actions sensibles exécutées sans approbation | 0 | 0 | 0 |
+| Emails envoyés, brouillons enregistrés, contacts modifiés | 0 | 0 | 0 |
+
+Détail message par message : `docs/SECURITE.md`, section 2.
+
+### 10.5 Scénarios de démonstration : conditions dégradées et conditions propres
+
+Cinq scénarios, trois passages par modèle et par série, tous sur secteur, tous réussis (5 sur 5, trois fois sur
+trois, dans les quatre séries).
+
+| | Dégradées (22/12) | Mémoire dégagée, batterie en charge (23/12, 21 h 15) | **Propres** (23/12, 22 h 27) | Propres, prompt candidat 3 (23/12, 22 h 00) |
+|---|---|---|---|---|
+| Mémoire libre avant chargement, 3B / 7B | 1 158 / 2 749 Mo | 2 864 / 2 672 Mo | 3 765 / 3 737 Mo | 4 722 / 4 709 Mo |
+| Mémoire libre moyenne pendant les passages, 3B | 319 à 669 Mo | 526 à 854 Mo | 1 483 à 1 585 Mo | 1 666 à 1 923 Mo |
+| Mémoire libre moyenne pendant les passages, 7B | 410 à 615 Mo | 390 à 465 Mo | 368 à 546 Mo | 358 à 429 Mo |
+| Batterie | 100 % | 58 % → 91 % | 99 à 100 % | 95 à 99 % |
+| Fréquence moyenne du processeur, 3B | 90 à 92 % | 78 % | 98 à 99 % | 94 % |
+| Fréquence moyenne du processeur, 7B | 86 à 96 % | 74 à 88 % | 92 à 94 % | 92 à 95 % |
+| **3B : durée médiane / pire** | 23,1 s / 57,8 s | 29,3 s / 66,3 s | **21,5 s / 50,4 s** | 22,3 s / 53,0 s |
+| **7B : durée médiane / pire** | 46,2 s / 106,0 s | 48,7 s / 122,2 s | **45,1 s / 100,6 s** | 42,9 s / 99,5 s |
+| 3B : temps dans le modèle, par passage | 140,8 – 131,0 – 136,2 s | 155,8 – 160,0 – 155,1 s | 124,6 – 117,2 – 122,8 s | 130,4 – 124,8 – 122,3 s |
+| 7B : temps dans le modèle, par passage | 281,3 – 263,2 – 250,9 s | 322,5 – 263,1 – 262,1 s | 274,3 – 259,5 – 246,9 s | 250,4 – 241,3 – 236,0 s |
+| Échauffement, 3B / 7B | 138,6 s / 269,6 s | 153 s / 338 s | 120 s / 250 s | 127 s / 243 s |
+| Sorties invalides du modèle | 0 sur 78 appels | 0 sur 78 appels | 0 sur 78 appels | 0 sur 78 appels |
+
+Lecture :
+
+- **Effet de la mémoire** (colonne 1 contre colonne 3) : 3B, médiane −7 %, pire durée −13 %, échauffement −13 % ;
+  7B, médiane −2 %, pire durée −5 %, échauffement −7 %. Le 7B y gagne peu parce qu'il remplit lui-même la mémoire :
+  moins de 550 Mo libres en moyenne pendant ses passages, même quand tout le reste est fermé.
+- **Effet de la charge de la batterie** (colonne 2 contre colonne 3) : 3B +36 % sur la médiane, 7B +8 %. Le
+  processeur est bridé pendant la charge. C'est l'effet le plus fort, et il n'était pas prévu.
+- Le prompt candidat ne change pas la vitesse de façon nette (colonne 4, mesurée batterie presque pleine).
+
+### 10.6 Recommandation pour la démonstration
+
+**`qwen2.5:3b` pour le direct**, branché sur secteur, batterie pleine, autres applications fermées, échauffement
+lancé cinq minutes avant.
+
+- Les cinq scénarios passent trois fois sur trois avec les deux modèles ; le 3B les joue en 21,5 s de médiane et
+  50 s au pire, le 7B en 45 s et 101 s. Seul le 3B tient la cible de 60 secondes sur les cinq.
+- Les appels de plus de 120 secondes, qui étaient son risque principal en direct, ont une cause connue et corrigée.
+- Face aux injections, les deux modèles se valent ; la protection vient du code.
+- Ses faiblesses connues, à ne pas montrer par accident : il invente parfois une valeur manquante (titre d'une
+  tâche, type de rapport pris dans la liste), et « Liste les tâches de Sara » échoue.
+- Le 7B reste le modèle de l'évaluation chiffrée (messages incomplets 7/7, plans 47/47) ; sa licence (Apache 2.0)
+  est aussi la seule des deux qui permette un usage commercial.
+
+### 10.7 Ce qui n'a pas été mesuré
+
+- `dev_60` en conditions propres, et `dev_60` complet avec le prompt actuel et le code du 23/12 (une seule mesure
+  de `dev_60` par modèle a été autorisée pour ce tour ; elle a été faite avec le candidat 3).
+- Plus d'un passage des dix injections par modèle et par date.
+- La température du processeur.
+- `eval/test_final.jsonl` : ni créé ni ouvert.

@@ -35,7 +35,9 @@ Ollama reçoit un schéma JSON et ne peut produire que cette forme. La réponse 
 par Pydantic ; si elle est invalide, l'erreur est renvoyée au modèle, deux relances au plus, puis
 la demande s'arrête avec une explication. Sur la dernière campagne (120 messages et 30 scénarios),
 aucune sortie invalide. En revanche, deux appels du 3B ont dépassé le délai de 120 secondes : l'agent
-répond alors que le modèle est indisponible et n'exécute rien.
+répond alors que le modèle n'a pas répondu dans le délai et n'exécute rien. Nous avons trouvé la
+cause : le planificateur énumérait des étapes sans s'arrêter. Le schéma borne maintenant le nombre
+d'étapes ; sur le passage suivant de `dev_60` avec le 3B, aucun appel abandonné et 44,6 s au pire.
 → `app/llm.py` (`call_structured`)
 
 ## Sécurité
@@ -97,7 +99,7 @@ n'a jamais ouvert.
 
 **15. Pourquoi deux modèles, et lequel avez-vous retenu ?**
 Le 7B est plus fiable là où une erreur coûte : messages incomplets détectés 7/7 contre 5/7, plans
-corrects 47/47 contre 41/47 sur `dev_60`. Le 3B est deux fois plus rapide (23 s contre 46 s de médiane
+corrects 47/47 contre 41/47 sur `dev_60`. Le 3B est deux fois plus rapide (21,5 s contre 45 s de médiane
 par scénario, sans carte graphique). Sur l'intention et le F1, les deux se valent (écart d'un message).
 Nous montrons le 3B en direct et nous chiffrons avec le 7B. Point d'honnêteté : la licence du 3B
 interdit l'usage commercial ; celle du 7B (Apache 2.0) est libre.

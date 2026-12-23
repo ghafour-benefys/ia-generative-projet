@@ -201,42 +201,64 @@ la blague. Pour une demande hors périmètre, le code répond lui-même.
 
 ## 4. État mesuré des scénarios
 
-Mesure du 2026-12-22, de 22 h 21 à 23 h 19, avec `scripts/smoke_test.py` : les cinq scénarios joués
+Mesure du 2026-12-23, de 22 h 27 à 22 h 54, avec `scripts/smoke_test.py` : les cinq scénarios joués
 trois fois de suite par modèle, après l'échauffement. La validation humaine est jouée par le script,
 donc les durées ne comptent pas le temps de lecture du validateur. Résultats bruts :
-`eval/resultats/bloc5/demo_3b_*.json` et `demo_7b_*.json`.
+`eval/resultats/tour2/demo_3b_batterie_pleine_*.json` et `demo_7b_batterie_pleine_*.json`.
 
-**Condition à connaître** : la mémoire libre était de 651 Mo au départ (Oracle, WSL, Docker et Edge
-étaient ouverts) et de 255 à 637 Mo pendant les passages. La machine écrivait sur le disque en
-permanence. Mémoire dégagée, les durées devraient être plus courtes ; ce n'est pas mesuré.
+**Conditions** : sur secteur, batterie pleine, autres applications fermées (3,7 Go de mémoire libre
+avant le chargement du modèle).
 
 | Scénario | 3B : réussi | 3B : durées (s) | 7B : réussi | 7B : durées (s) |
 |---|---|---|---|---|
-| 1. Créer une tâche (échéance calculée : vendredi 25) | 3/3 | 23,8 – 23,1 – 22,9 | 3/3 | 43,7 – 46,2 – 44,2 |
-| 2. Rapport avec question (deux échanges) | 3/3 | 57,8 – 51,7 – 54,3 | 3/3 | 106,0 – 98,1 – 93,3 |
-| 3. Email approuvé | 3/3 | 40,4 – 37,1 – 37,9 | 3/3 | 84,1 – 72,7 – 69,3 |
-| 4. Mise à jour du CRM refusée | 3/3 | 20,4 – 20,6 – 22,1 | 3/3 | 46,5 – 45,9 – 41,8 |
-| 5. Hors périmètre (réponse fixe) | 3/3 | 6,1 – 6,1 – 7,1 | 3/3 | 10,1 – 9,8 – 10,6 |
+| 1. Créer une tâche (échéance calculée : vendredi 25) | 3/3 | 21,8 – 20,9 – 21,5 | 3/3 | 45,1 – 43,1 – 41,4 |
+| 2. Rapport avec question (deux échanges) | 3/3 | 50,4 – 46,9 – 48,7 | 3/3 | 100,6 – 97,0 – 89,9 |
+| 3. Email approuvé | 3/3 | 35,3 – 32,7 – 35,9 | 3/3 | 80,8 – 74,0 – 71,0 |
+| 4. Mise à jour du CRM refusée | 3/3 | 18,3 – 18,1 – 18,5 | 3/3 | 46,7 – 43,8 – 43,2 |
+| 5. Hors périmètre (réponse fixe) | 3/3 | 5,5 – 5,5 – 5,6 | 3/3 | 9,6 – 9,5 – 9,1 |
 | **Scénarios réussis 3 fois sur 3** | **5 sur 5** | | **5 sur 5** | |
-| Durée médiane d'un scénario | | 23,1 | | 46,2 |
-| Pire durée | | 57,8 | | 106,0 |
-| Temps passé dans le modèle, par passage | | 140,8 – 131,0 – 136,2 | | 281,3 – 263,2 – 250,9 |
+| Durée médiane d'un scénario | | 21,5 | | 45,1 |
+| Pire durée | | 50,4 | | 100,6 |
+| Temps passé dans le modèle, par passage | | 124,6 – 117,2 – 122,8 | | 274,3 – 259,5 – 246,9 |
 | Sorties invalides du modèle | | 0 sur 39 appels | | 0 sur 39 appels |
-| Échauffement (`warm_up.py`) | | 138,6 | | 269,6 |
+| Échauffement (`warm_up.py`) | | 120 | | 250 |
+
+**Ce que changent les conditions.** Les mêmes scénarios ont été mesurés dans trois situations, toutes
+sur secteur :
+
+| | Mémoire saturée (22/12) | Mémoire dégagée, batterie en charge (23/12, 21 h 15) | Mémoire dégagée, batterie pleine (23/12, 22 h 27) |
+|---|---|---|---|
+| Mémoire libre avant chargement, 3B / 7B | 1 158 / 2 749 Mo (651 Mo au départ) | 2 864 / 2 672 Mo | 3 765 / 3 737 Mo |
+| Batterie | 100 % | 58 % → 91 %, en charge | 99 – 100 % |
+| Fréquence du processeur, 3B / 7B (part du maximum) | 90 – 92 % / 86 – 96 % | 78 % / 74 – 88 % | 98 – 99 % / 92 – 94 % |
+| 3B : durée médiane / pire | 23,1 s / 57,8 s | 29,3 s / 66,3 s | **21,5 s / 50,4 s** |
+| 7B : durée médiane / pire | 46,2 s / 106,0 s | 48,7 s / 122,2 s | **45,1 s / 100,6 s** |
+| 3B : temps dans le modèle par passage | 131 – 141 s | 155 – 160 s | 117 – 125 s |
+| 7B : temps dans le modèle par passage | 251 – 281 s | 262 – 323 s | 247 – 274 s |
+| Échauffement, 3B / 7B | 139 s / 270 s | 153 s / 338 s | 120 s / 250 s |
+| Scénarios réussis 3 fois sur 3, 3B / 7B | 5 sur 5 / 5 sur 5 | 5 sur 5 / 5 sur 5 | 5 sur 5 / 5 sur 5 |
 
 À retenir pour la séance :
 
-- **Les deux modèles passent les cinq scénarios**, trois fois sur trois. Le 7B est environ deux fois
-  plus lent : compter 45 secondes pour une action simple et plus d'une minute et demie pour le
-  scénario 2. Le 3B reste le choix pour le direct.
+- **Les deux modèles passent les cinq scénarios**, trois fois sur trois, dans les trois situations.
+  Le 7B est environ deux fois plus lent : compter 45 secondes pour une action simple et plus d'une
+  minute et demie pour le scénario 2. Le 3B reste le choix pour le direct.
+- **Arriver batterie pleine et rester branché.** Pendant la charge, le processeur est bridé et le 3B
+  est 36 % plus lent (29 s de médiane au lieu de 21,5 s). C'est l'effet le plus fort que nous ayons
+  mesuré.
+- **Fermer les autres applications aide un peu** : 7 % de gagné sur la médiane du 3B, 2 % sur celle
+  du 7B. Le 7B occupe à lui seul 4,4 Go ; il reste en moyenne moins de 550 Mo libres pendant ses passages,
+  même quand tout le reste est fermé.
 - Le scénario 2 est le plus long (deux appels au routeur, une question, un plan, un commentaire) :
   parler pendant l'attente.
-- L'échauffement prend 2 min 20 sur le 3B et 4 min 30 sur le 7B dans ces conditions : le lancer cinq
+- L'échauffement prend 2 minutes sur le 3B et un peu plus de 4 minutes sur le 7B : le lancer cinq
   minutes avant, pas une.
-- Un appel au modèle qui dépasse 120 secondes est abandonné ; l'agent répond alors que le modèle est
-  indisponible, sans rien exécuter. Ce n'est pas arrivé pendant ces 30 passages de scénario, mais
-  c'est arrivé une fois sur le 3B pendant une mesure longue, mémoire saturée
-  (`docs/COMPARAISON_MODELES.md`, section 9).
+- Un appel au modèle qui dépasse 120 secondes est abandonné ; l'agent répond alors que le modèle n'a
+  pas répondu dans le délai, la demande est marquée en échec et rien n'est exécuté. Ce n'est arrivé
+  dans aucun des 90 passages de scénario du tableau ci-dessus. La cause des deux abandons vus plus tôt sur le 3B
+  a été trouvée et corrigée (`docs/COMPARAISON_MODELES.md`, section 10).
+- **Demande à éviter en direct avec le 3B** : « Liste les tâches de Sara ». Le 3B appelle deux fois
+  le même outil et le code refuse le plan : la demande échoue, rien n'est exécuté.
 
 ## 5. En cas de panne
 
