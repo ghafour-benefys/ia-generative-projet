@@ -8,7 +8,7 @@ from app.db.audit import llm_logger, log_event
 from app.db.models import AuditLog
 from app.db.requests import update_request
 from app.db.session import session_scope
-from app.llm import LLMOutputError, LLMUnavailableError, call_structured
+from app.llm import TRUNCATED, UNAVAILABLE, LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt, wrap_context
 from app.schemas import FinalAnswer, Intent, IntentType, Plan, Step
 from app.state import AgentState
@@ -86,6 +86,14 @@ def out_of_scope(intent: Intent | None, error: str | None) -> bool:
     return error is None and intent is not None and intent.intent is IntentType.OTHER
 
 
+def model_failed(error: str | None) -> bool:
+    """Vrai si la demande a échoué par la faute du modèle (pas de réponse, génération sans fin).
+
+    Le résumé est alors écrit par le code : on ne rappelle pas un modèle qui vient d'échouer.
+    """
+    return bool(error) and (UNAVAILABLE in error or TRUNCATED in error)
+
+
 def _notice(event: str, payload: dict) -> str:
     """Phrase ajoutée au résumé pour une décision prise par le code."""
     if event == "plan_step_dropped":
@@ -120,6 +128,8 @@ def summarizer_node(state: AgentState) -> dict:
     request_id, plan, error = state["request_id"], state["plan"], state["error"]
     user = f"{wrap_context(_context(state))}\n{format_history(state['raw_message'], state['history'])}"
     answer = OUT_OF_SCOPE_ANSWER if out_of_scope(state["intent"], error) else template_answer(plan, error)
+    if answer is None and model_failed(error):
+        answer = fallback_answer(plan, error)
     try:
         answer = answer or call_structured(load_prompt("summarizer"), user, FinalAnswer,
                                            logger=llm_logger(request_id, "summarizer")).answer

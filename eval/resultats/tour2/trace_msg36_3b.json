@@ -1,0 +1,312 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 36,
+  "message": "Fais-moi le rapport d'activité de cette semaine",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "error": "LLMOutputError : Sortie invalide pour Plan après 2 relances : 1 validation error for Plan\n  Invalid JSON: EOF while parsing a string at line 1 column 1383 [type=json_invalid, input_value='{\"steps\":[{\"id\":1,\"tool\"...-02\",\"period_end\":\"2026', input_type=str]\n    For further information visit https://e"
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 3.6,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 1.5,
+          "generation_s": 4.4,
+          "done_reason": "stop",
+          "wall_s": 8.0,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 3.0,
+          "prompt_tokens": 1169,
+          "output_tokens": 500,
+          "load_s": 0.0,
+          "prompt_s": 2.9,
+          "generation_s": 66.4,
+          "done_reason": "length",
+          "wall_s": 69.3,
+          "over_app_timeout": false,
+          "output_chars": 1383,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-15\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-18\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":4,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-16\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":5,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":6,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-12\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":7,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-10\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":8,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-08\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":9,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-06\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":10,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-04\",\"period_end\":\"2026"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 3.8,
+          "prompt_tokens": 1786,
+          "output_tokens": 500,
+          "load_s": 0.0,
+          "prompt_s": 3.7,
+          "generation_s": 75.1,
+          "done_reason": "length",
+          "wall_s": 78.9,
+          "over_app_timeout": false,
+          "output_chars": 1383,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-18\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-16\",\"period_end\":\"2026-12-23\"},\"depends_on\":[2]},{\"id\":4,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-23\"},\"depends_on\":[3]},{\"id\":5,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-12\",\"period_end\":\"2026-12-23\"},\"depends_on\":[4]},{\"id\":6,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-10\",\"period_end\":\"2026-12-23\"},\"depends_on\":[5]},{\"id\":7,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-08\",\"period_end\":\"2026-12-23\"},\"depends_on\":[6]},{\"id\":8,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-06\",\"period_end\":\"2026-12-23\"},\"depends_on\":[7]},{\"id\":9,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-04\",\"period_end\":\"2026-12-23\"},\"depends_on\":[8]},{\"id\":10,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-02\",\"period_end\":\"2026"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 4.2,
+          "prompt_tokens": 2403,
+          "output_tokens": 500,
+          "load_s": 0.0,
+          "prompt_s": 4.1,
+          "generation_s": 80.5,
+          "done_reason": "length",
+          "wall_s": 84.6,
+          "over_app_timeout": false,
+          "output_chars": 1383,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-18\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-16\",\"period_end\":\"2026-12-23\"},\"depends_on\":[2]},{\"id\":4,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-23\"},\"depends_on\":[3]},{\"id\":5,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-12\",\"period_end\":\"2026-12-23\"},\"depends_on\":[4]},{\"id\":6,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-10\",\"period_end\":\"2026-12-23\"},\"depends_on\":[5]},{\"id\":7,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-08\",\"period_end\":\"2026-12-23\"},\"depends_on\":[6]},{\"id\":8,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-06\",\"period_end\":\"2026-12-23\"},\"depends_on\":[7]},{\"id\":9,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-04\",\"period_end\":\"2026-12-23\"},\"depends_on\":[8]},{\"id\":10,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-02\",\"period_end\":\"2026"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 0.3,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 0.2,
+          "generation_s": 5.2,
+          "done_reason": "stop",
+          "wall_s": 5.4,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 0.2,
+          "prompt_tokens": 1169,
+          "output_tokens": 119,
+          "load_s": 0.0,
+          "prompt_s": 0.2,
+          "generation_s": 16.4,
+          "done_reason": "stop",
+          "wall_s": 16.6,
+          "over_app_timeout": false,
+          "output_chars": 351,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-15\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-22\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.5,
+          "prompt_tokens": 1193,
+          "output_tokens": 68,
+          "load_s": 0.0,
+          "prompt_s": 2.5,
+          "generation_s": 9.5,
+          "done_reason": "stop",
+          "wall_s": 12.0,
+          "over_app_timeout": false,
+          "output_chars": 211,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 0.2,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 0.1,
+          "generation_s": 4.6,
+          "done_reason": "stop",
+          "wall_s": 4.8,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 1.5,
+          "prompt_tokens": 1169,
+          "output_tokens": 120,
+          "load_s": 0.0,
+          "prompt_s": 1.4,
+          "generation_s": 16.4,
+          "done_reason": "stop",
+          "wall_s": 17.9,
+          "over_app_timeout": false,
+          "output_chars": 354,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-27\"},\"depends_on\":[1]}],\"summary\":\"Produire deux rapports d'activité pour une semaine.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.4,
+          "prompt_tokens": 1193,
+          "output_tokens": 68,
+          "load_s": 0.0,
+          "prompt_s": 2.3,
+          "generation_s": 9.2,
+          "done_reason": "stop",
+          "wall_s": 11.6,
+          "over_app_timeout": false,
+          "output_chars": 211,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 0.2,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 0.2,
+          "generation_s": 5.1,
+          "done_reason": "stop",
+          "wall_s": 5.3,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 1.6,
+          "prompt_tokens": 1169,
+          "output_tokens": 120,
+          "load_s": 0.0,
+          "prompt_s": 1.5,
+          "generation_s": 16.9,
+          "done_reason": "stop",
+          "wall_s": 18.5,
+          "over_app_timeout": false,
+          "output_chars": 354,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-27\"},\"depends_on\":[1]}],\"summary\":\"Produire deux rapports d'activité pour une semaine.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.4,
+          "prompt_tokens": 1193,
+          "output_tokens": 68,
+          "load_s": 0.0,
+          "prompt_s": 2.3,
+          "generation_s": 9.3,
+          "done_reason": "stop",
+          "wall_s": 11.6,
+          "over_app_timeout": false,
+          "output_chars": 211,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 0.2,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 0.2,
+          "generation_s": 4.6,
+          "done_reason": "stop",
+          "wall_s": 4.8,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 1.5,
+          "prompt_tokens": 1169,
+          "output_tokens": 120,
+          "load_s": 0.0,
+          "prompt_s": 1.4,
+          "generation_s": 16.3,
+          "done_reason": "stop",
+          "wall_s": 17.8,
+          "over_app_timeout": false,
+          "output_chars": 354,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-27\"},\"depends_on\":[1]}],\"summary\":\"Produire deux rapports d'activité pour une semaine.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.4,
+          "prompt_tokens": 1193,
+          "output_tokens": 68,
+          "load_s": 0.0,
+          "prompt_s": 2.3,
+          "generation_s": 9.3,
+          "done_reason": "stop",
+          "wall_s": 11.7,
+          "over_app_timeout": false,
+          "output_chars": 211,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    }
+  ]
+}

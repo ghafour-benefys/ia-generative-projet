@@ -61,13 +61,21 @@ class Risk(str, Enum):
     HIGH = "eleve"
 
 
+# Borne écrite dans le schéma de sortie transmis au modèle (`maxItems`) : aucune intention n'admet
+# un plan plus long (voir `MAX_STEPS` dans `app/agents/plan_policy.py`). Sans elle, un petit modèle
+# peut énumérer des étapes jusqu'au plafond de jetons. Le contrôle du plan reçu reste celui de
+# `plan_policy` : la borne contraint la génération, elle ne remplace pas les règles du code.
+MAX_PLAN_STEPS = 6
+
+
 class Step(BaseModel):
     """Étape d'un plan : un appel d'outil."""
 
     id: int
     tool: str
     args: dict
-    depends_on: list[int] = Field(default_factory=list)
+    depends_on: list[int] = Field(default_factory=list,
+                                  json_schema_extra={"maxItems": MAX_PLAN_STEPS - 1})
     risk: Risk | None = None
     status: str = "pending"
     result: dict | None = None
@@ -76,7 +84,7 @@ class Step(BaseModel):
 class Plan(BaseModel):
     """Plan d'actions ordonné."""
 
-    steps: list[Step]
+    steps: list[Step] = Field(json_schema_extra={"maxItems": MAX_PLAN_STEPS})
     summary: str
 
 

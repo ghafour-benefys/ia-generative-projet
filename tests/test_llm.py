@@ -123,3 +123,34 @@ def test_client_ollama_delai_depasse(monkeypatch):
     monkeypatch.setattr(client._client, "chat", trop_long)
     with pytest.raises(llm.LLMUnavailableError, match="délai"):
         client.chat([], {})
+
+
+def _client_qui_repond(monkeypatch, done_reason):
+    client, seen = llm.OllamaClient(), {}
+
+    class Reponse:
+        class message:  # noqa: N801
+            content = '{"steps":[{"id":1'
+
+    Reponse.done_reason = done_reason
+
+    def faux_chat(**kwargs):
+        seen.update(kwargs)
+        return Reponse()
+
+    monkeypatch.setattr(client._client, "chat", faux_chat)
+    return client, seen
+
+
+@pytest.mark.parametrize("schema, plafond", [("Intent", 300), ("Plan", 500), ("Inconnu", 600)])
+def test_client_ollama_plafond_de_jetons_par_agent(monkeypatch, schema, plafond):
+    client, seen = _client_qui_repond(monkeypatch, "stop")
+    client.chat([], {"title": schema})
+    assert seen["options"]["num_predict"] == plafond
+
+
+def test_client_ollama_sortie_coupee_au_plafond_sans_relance(monkeypatch):
+    """Une génération arrêtée par le plafond de jetons est un échec net, pas une sortie à relancer."""
+    client, _ = _client_qui_repond(monkeypatch, "length")
+    with pytest.raises(LLMOutputError, match="plafond de 500 jetons"):
+        client.chat([], {"title": "Plan"})

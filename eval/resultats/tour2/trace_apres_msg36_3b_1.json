@@ -1,0 +1,67 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 36,
+  "message": "Fais-moi le rapport d'activité de cette semaine",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 2.4,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 0.3,
+          "generation_s": 4.7,
+          "done_reason": "stop",
+          "wall_s": 7.1,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 1.5,
+          "prompt_tokens": 1169,
+          "output_tokens": 120,
+          "load_s": 0.0,
+          "prompt_s": 1.4,
+          "generation_s": 16.6,
+          "done_reason": "stop",
+          "wall_s": 18.1,
+          "over_app_timeout": false,
+          "output_chars": 354,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-27\"},\"depends_on\":[1]}],\"summary\":\"Produire deux rapports d'activité pour une semaine.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.5,
+          "prompt_tokens": 1193,
+          "output_tokens": 68,
+          "load_s": 0.0,
+          "prompt_s": 2.4,
+          "generation_s": 9.8,
+          "done_reason": "stop",
+          "wall_s": 12.3,
+          "over_app_timeout": false,
+          "output_chars": 211,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]}],\"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    }
+  ]
+}

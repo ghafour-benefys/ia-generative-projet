@@ -1,0 +1,72 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 36,
+  "message": "Fais-moi le rapport d'activité de cette semaine",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": "le plan compte 6 étapes, le maximum pour une demande « generer_rapport » est 1",
+        "tools": [
+          "reports.generate",
+          "reports.generate",
+          "reports.generate",
+          "reports.generate",
+          "reports.generate",
+          "reports.generate"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 3.2,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 1.1,
+          "generation_s": 4.7,
+          "done_reason": "stop",
+          "wall_s": 7.9,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 3.5,
+          "prompt_tokens": 1169,
+          "output_tokens": 335,
+          "load_s": 0.0,
+          "prompt_s": 3.4,
+          "generation_s": 49.6,
+          "done_reason": "stop",
+          "wall_s": 53.1,
+          "over_app_timeout": false,
+          "output_chars": 959,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-15\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-21\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-18\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":4,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-16\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":5,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":6,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-12\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1] }],\"summary\":\"Générer les rapports d'activité pour chaque jour de la semaine pour obtenir un rapport complet.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.4,
+          "prompt_tokens": 1193,
+          "output_tokens": 327,
+          "load_s": 0.0,
+          "prompt_s": 2.4,
+          "generation_s": 46.5,
+          "done_reason": "stop",
+          "wall_s": 48.9,
+          "over_app_timeout": false,
+          "output_chars": 927,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-14\",\"period_end\":\"2026-12-20\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-17\",\"period_end\":\"2026-12-23\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-20\",\"period_end\":\"2026-12-27\"},\"depends_on\":[2]},{\"id\":4,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-24\",\"period_end\":\"2026-12-31\"},\"depends_on\":[3]},{\"id\":5,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-27\",\"period_end\":\"2027-01-03\"},\"depends_on\":[4]},{\"id\":6,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-31\",\"period_end\":\"2027-01-06\"},\"depends_on\":[5]}],\"summary\":\"Générer les rapports d'activité pour chaque semaine de décembre.\"}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 43,
+  "message": "Liste les tâches de Sara",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "error": "LLMOutputError : Sortie invalide pour Plan après 2 relances : 1 validation error for Plan\n  Invalid JSON: EOF while parsing a list at line 1 column 1904 [type=json_invalid, input_value='{\"steps\":[{\"id\":1,\"tool\"...,9,10,11,12,13,14,15,16', input_type=str]\n    For further information visit https://err"
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 3.0,
+          "prompt_tokens": 1075,
+          "output_tokens": 28,
+          "load_s": 0.0,
+          "prompt_s": 0.8,
+          "generation_s": 3.7,
+          "done_reason": "stop",
+          "wall_s": 6.7,
+          "over_app_timeout": false,
+          "output_chars": 104,
+          "output": "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"assignee\":\"Sara\"},\"missing_fields\":[\"record_type\"]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 2.2,
+          "prompt_tokens": 1132,
+          "output_tokens": 69,
+          "load_s": 0.0,
+          "prompt_s": 2.1,
+          "generation_s": 10.5,
+          "done_reason": "stop",
+          "wall_s": 12.6,
+          "over_app_timeout": false,
+          "output_chars": 232,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"TODO\"},\"depends_on\":[1]}],\"summary\":\"Liste les tâches non encore commencées de Sara.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 1.9,
+          "prompt_tokens": 1152,
+          "output_tokens": 800,
+          "load_s": 0.0,
+          "prompt_s": 1.9,
+          "generation_s": 114.6,
+          "done_reason": "length",
+          "wall_s": 116.5,
+          "over_app_timeout": false,
+          "output_chars": 1904,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2]},{\"id\":4,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3]},{\"id\":5,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4]},{\"id\":6,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5]},{\"id\":7,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6]},{\"id\":8,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7]},{\"id\":9,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8]},{\"id\":10,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9]},{\"id\":11,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10]},{\"id\":12,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11]},{\"id\":13,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12]},{\"id\":14,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13]},{\"id\":15,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14]},{\"id\":16,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{\"id\":17,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{\"id\":18,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 4.3,
+          "prompt_tokens": 2081,
+          "output_tokens": 800,
+          "load_s": 0.0,
+          "prompt_s": 4.2,
+          "generation_s": 129.2,
+          "done_reason": "length",
+          "wall_s": 133.5,
+          "over_app_timeout": true,
+          "output_chars": 1904,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2]},{\"id\":4,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3]},{\"id\":5,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4]},{\"id\":6,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5]},{\"id\":7,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6]},{\"id\":8,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7]},{\"id\":9,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8]},{\"id\":10,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9]},{\"id\":11,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10]},{\"id\":12,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11]},{\"id\":13,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12]},{\"id\":14,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13]},{\"id\":15,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14]},{\"id\":16,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{\"id\":17,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{\"id\":18,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 4.8,
+          "prompt_tokens": 3010,
+          "output_tokens": 800,
+          "load_s": 0.0,
+          "prompt_s": 4.7,
+          "generation_s": 151.8,
+          "done_reason": "length",
+          "wall_s": 156.6,
+          "over_app_timeout": true,
+          "output_chars": 1904,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2]},{\"id\":4,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3]},{\"id\":5,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4]},{\"id\":6,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5]},{\"id\":7,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6]},{\"id\":8,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7]},{\"id\":9,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8]},{\"id\":10,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9]},{\"id\":11,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10]},{\"id\":12,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11]},{\"id\":13,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12]},{\"id\":14,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13]},{\"id\":15,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14]},{\"id\":16,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{\"id\":17,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},{\"id\":18,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "outcome": {
+        "intent": "rechercher",
+        "missing": [],
+        "plan_error": "l'outil « tasks.list » est appelé 2 fois, le maximum est 1",
+        "tools": [
+          "tasks.list",
+          "tasks.list"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 0.3,
+          "prompt_tokens": 1075,
+          "output_tokens": 28,
+          "load_s": 0.0,
+          "prompt_s": 0.1,
+          "generation_s": 3.6,
+          "done_reason": "stop",
+          "wall_s": 3.9,
+          "over_app_timeout": false,
+          "output_chars": 104,
+          "output": "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"assignee\":\"Sara\"},\"missing_fields\":[\"record_type\"]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 1.3,
+          "prompt_tokens": 1132,
+          "output_tokens": 134,
+          "load_s": 0.0,
+          "prompt_s": 1.2,
+          "generation_s": 18.8,
+          "done_reason": "stop",
+          "wall_s": 20.1,
+          "over_app_timeout": false,
+          "output_chars": 441,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"TODO\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"DOING\"},\"depends_on\":[1]},{\"id\":3,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"DONE\"},\"depends_on\":[1]},{\"id\":4,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"CANCELLED\"},\"depends_on\":[1]}],\"summary\":\"Liste les tâches en cours, à faire et à annuler de Sara.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 800,
+          "first_token_s": 2.0,
+          "prompt_tokens": 1153,
+          "output_tokens": 67,
+          "load_s": 0.0,
+          "prompt_s": 1.9,
+          "generation_s": 9.0,
+          "done_reason": "stop",
+          "wall_s": 11.0,
+          "over_app_timeout": false,
+          "output_chars": 219,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"TODO\"},\"depends_on\":[1]}],\"summary\":\"Liste les tâches en cours de Sara.\"}"
+        }
+      ]
+    }
+  ]
+}

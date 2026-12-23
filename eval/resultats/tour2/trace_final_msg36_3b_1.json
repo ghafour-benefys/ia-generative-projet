@@ -1,0 +1,52 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 36,
+  "message": "Fais-moi le rapport d'activité de cette semaine",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "intent": "generer_rapport",
+        "missing": [],
+        "plan_error": null,
+        "tools": [
+          "reports.generate"
+        ],
+        "attempts": 1
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 3.1,
+          "prompt_tokens": 1079,
+          "output_tokens": 35,
+          "load_s": 0.0,
+          "prompt_s": 1.0,
+          "generation_s": 4.2,
+          "done_reason": "stop",
+          "wall_s": 7.3,
+          "over_app_timeout": false,
+          "output_chars": 131,
+          "output": "{\"intent\":\"generer_rapport\",\"confidence\":0.9,\"entities\":{\"date_text\":\"cette semaine\",\"report_type\":\"activite\"},\"missing_fields\":[]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 3.0,
+          "prompt_tokens": 1169,
+          "output_tokens": 69,
+          "load_s": 0.0,
+          "prompt_s": 3.0,
+          "generation_s": 9.4,
+          "done_reason": "stop",
+          "wall_s": 12.4,
+          "over_app_timeout": false,
+          "output_chars": 212,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"reports.generate\",\"args\":{\"report_type\":\"activite\",\"period_start\":\"2026-12-15\",\"period_end\":\"2026-12-23\"},\"depends_on\":[]}], \"summary\":\"Produire le rapport d'activité de cette semaine.\"}"
+        }
+      ]
+    }
+  ]
+}

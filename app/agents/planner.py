@@ -1,19 +1,20 @@
 """Agent planificateur : plan d'actions validé, avec une replanification."""
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Callable, NamedTuple
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError, create_model
 
 from app.agents.grounding import plan_grounding_error, user_text
-from app.agents.plan_policy import enforce_policy, limits_error
+from app.agents.plan_policy import MAX_STEPS, enforce_policy, limits_error
 from app.agents.workers import REF_RE
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
 from app.db.session import session_scope
 from app.llm import EventLogger, LLMOutputError, LLMUnavailableError, call_structured
 from app.prompts import format_history, load_prompt, wrap_context
-from app.schemas import Intent, Plan, Step
+from app.schemas import Intent, IntentType, Plan, Step
 from app.state import AgentState
 from app.tools.base import REGISTRY
 
@@ -38,6 +39,17 @@ def catalogue() -> str:
     return "\n".join(f"- {tool.name} : {tool.description}" for tool in REGISTRY.values())
 
 
+@lru_cache
+def plan_schema(intent: IntentType) -> type[Plan]:
+    """Schéma de plan transmis au modèle : la liste d'étapes est bornée au plafond de l'intention.
+
+    La sortie contrainte ne peut alors pas contenir plus d'étapes que `MAX_STEPS` n'en admet ;
+    le contrôle du plan reçu reste fait par `plan_policy`.
+    """
+    bound = Field(json_schema_extra={"maxItems": MAX_STEPS[intent]})
+    return create_model("Plan", __base__=Plan, steps=(list[Step], bound))
+
+
 def make_plan(intent: Intent, raw_message: str, history: list[dict], *,
               error: str | None = None, logger: EventLogger | None = None) -> Plan:
     """Demande un plan au LLM et neutralise les champs réservés au code."""
@@ -45,8 +57,9 @@ def make_plan(intent: Intent, raw_message: str, history: list[dict], *,
                                            exclude={"entities": CODE_ONLY_ENTITIES}),
                "error": error}
     user = f"{wrap_context(context)}\n{format_history(raw_message, history)}"
-    plan = call_structured(load_prompt("planner", catalogue=catalogue()), user, Plan, logger=logger)
-    return sanitize_plan(plan)
+    bounded = call_structured(load_prompt("planner", catalogue=catalogue()), user,
+                              plan_schema(intent.intent), logger=logger)
+    return sanitize_plan(Plan.model_validate(bounded.model_dump()))
 
 
 def _dated_args(step: Step, intent: Intent) -> tuple[dict, list[dict]]:

@@ -78,3 +78,14 @@ def test_approval_decision():
 ])
 def test_champs_obligatoires_par_intention(intent, entities, attendu):
     assert compute_missing_fields(intent, Entities(**entities)) == attendu
+
+
+def test_plan_borne_dans_le_schema_transmis_au_modele():
+    """Le schéma lui-même borne les listes : le modèle ne peut pas énumérer des étapes sans fin."""
+    from app.agents.plan_policy import MAX_STEPS
+    from app.schemas import MAX_PLAN_STEPS, Plan
+
+    schema = Plan.model_json_schema()
+    assert schema["properties"]["steps"]["maxItems"] == MAX_PLAN_STEPS == max(MAX_STEPS.values())
+    assert schema["$defs"]["Step"]["properties"]["depends_on"]["maxItems"] == MAX_PLAN_STEPS - 1
+

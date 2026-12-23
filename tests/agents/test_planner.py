@@ -1,4 +1,6 @@
 """Tests du planificateur."""
+import pytest
+
 import app.tools  # noqa: F401
 from app import llm
 from app.agents.planner import catalogue, make_plan, sanitize_plan, validate_plan
@@ -127,3 +129,32 @@ def test_graphe_periode_corrigee_et_journalisee():
         assert (report.period_start.isoformat(), report.period_end.isoformat()) == (
             "2026-11-01", "2026-11-30")
     assert events(request_id).count(("planner", "plan_date_corrected")) == 2
+
+
+@pytest.mark.parametrize("intent_name, entities, borne", [
+    ("generer_rapport", {"report_type": "ventes", "period_start": "2026-11-01",
+                         "period_end": "2026-11-30"}, 1),
+    ("rechercher", {"assignee": "Sara"}, 2),
+    ("envoyer_email", {"recipient_email": "sara.benali@exemple.com", "description": "Bonjour"}, 3),
+    ("maj_enregistrement", {"record_type": "contact", "record_id": "3",
+                            "fields_to_update": {"status": "inactif"}}, 6),
+])
+def test_schema_du_plan_borne_au_plafond_de_l_intention(intent_name, entities, borne):
+    """Le modèle reçoit un schéma qui ne lui laisse pas écrire plus d'étapes que l'intention n'en admet."""
+    from app import llm
+    from app.agents.planner import make_plan
+
+    seen = []
+
+    class Temoin:
+        def chat(self, messages, schema):
+            seen.append(schema)
+            return '{"steps": [], "summary": "vide"}'
+
+        def is_available(self):
+            return True
+
+    llm.set_llm(Temoin())
+    plan = make_plan(_intent_dates(intent_name, **entities), "demande", [])
+    assert seen[0]["title"] == "Plan" and seen[0]["properties"]["steps"]["maxItems"] == borne
+    assert type(plan) is Plan and plan.steps == []

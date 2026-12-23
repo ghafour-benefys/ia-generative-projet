@@ -13,9 +13,11 @@ from app.config import get_settings
 T = TypeVar("T", bound=BaseModel)
 EventLogger = Callable[[str, dict, int], None]
 # Plafond de jetons générés par agent, identifié par le schéma de sa sortie.
-MAX_OUTPUT_TOKENS = {"Intent": 300, "ClarificationQuestion": 120, "Plan": 800,
+MAX_OUTPUT_TOKENS = {"Intent": 300, "ClarificationQuestion": 120, "Plan": 500,
                      "FinalAnswer": 300, "EmailContent": 1000, "ReportCommentary": 400}
 DEFAULT_MAX_OUTPUT_TOKENS = 600
+UNAVAILABLE = "Ollama indisponible"
+TRUNCATED = "a atteint le plafond de"
 
 
 class LLMOutputError(Exception):
@@ -24,6 +26,23 @@ class LLMOutputError(Exception):
 
 class LLMUnavailableError(Exception):
     """Le service du modèle est injoignable ou a renvoyé une erreur."""
+
+
+def timeout_message() -> str:
+    """Texte de l'erreur quand le modèle ne répond pas dans le délai configuré."""
+    return (f"{UNAVAILABLE} : le modèle n'a pas répondu en "
+            f"{get_settings().llm_timeout_s:g} s (délai dépassé)")
+
+
+def max_output_tokens(schema: dict) -> int:
+    """Plafond de jetons générés pour l'agent désigné par ce schéma."""
+    return MAX_OUTPUT_TOKENS.get(schema.get("title", ""), DEFAULT_MAX_OUTPUT_TOKENS)
+
+
+def truncated_message(schema: dict) -> str:
+    """Texte de l'erreur quand la génération est arrêtée par le plafond de jetons."""
+    return (f"la réponse du modèle {TRUNCATED} {max_output_tokens(schema)} jetons "
+            "sans se terminer")
 
 
 class LLMClient(Protocol):
@@ -50,6 +69,8 @@ class OllamaClient:
         """Appelle `/api/chat` avec `format` = schéma JSON et température 0.
 
         `keep_alive` garde le modèle en mémoire entre deux demandes (défaut d'Ollama : 5 minutes).
+        Une génération arrêtée par le plafond de jetons n'est pas relancée : la relance
+        repartirait de la même sortie tronquée, sous le même plafond.
         """
         try:
             response = self._client.chat(
@@ -57,14 +78,15 @@ class OllamaClient:
                 messages=messages,
                 format=schema,
                 options={"temperature": 0, "num_ctx": self._num_ctx,
-                         "num_predict": MAX_OUTPUT_TOKENS.get(schema.get("title", ""),
-                                                              DEFAULT_MAX_OUTPUT_TOKENS)},
+                         "num_predict": max_output_tokens(schema)},
                 keep_alive=self._keep_alive,
             )
         except httpx.TimeoutException as exc:
-            raise LLMUnavailableError("Ollama indisponible : délai de réponse dépassé") from exc
+            raise LLMUnavailableError(timeout_message()) from exc
         except (ollama.ResponseError, ConnectionError, OSError, httpx.HTTPError) as exc:
-            raise LLMUnavailableError(f"Ollama indisponible : {exc}") from exc
+            raise LLMUnavailableError(f"{UNAVAILABLE} : {exc}") from exc
+        if getattr(response, "done_reason", None) == "length":
+            raise LLMOutputError(truncated_message(schema))
         return response.message.content or ""
 
     def is_available(self) -> bool:

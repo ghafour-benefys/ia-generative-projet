@@ -1,0 +1,68 @@
+{
+  "model": "qwen2.5:3b",
+  "dataset": "dev_60.jsonl",
+  "number": 43,
+  "message": "Liste les tâches de Sara",
+  "runs": [
+    {
+      "run": 1,
+      "outcome": {
+        "intent": "rechercher",
+        "missing": [],
+        "plan_error": "l'outil « tasks.list » est appelé 2 fois, le maximum est 1",
+        "tools": [
+          "tasks.list",
+          "tasks.list"
+        ],
+        "attempts": 2
+      },
+      "calls": [
+        {
+          "agent": "router",
+          "max_output_tokens": 300,
+          "first_token_s": 2.9,
+          "prompt_tokens": 1075,
+          "output_tokens": 28,
+          "load_s": 0.0,
+          "prompt_s": 0.7,
+          "generation_s": 3.6,
+          "done_reason": "stop",
+          "wall_s": 6.5,
+          "over_app_timeout": false,
+          "output_chars": 104,
+          "output": "{\"intent\":\"rechercher\",\"confidence\":0.9,\"entities\":{\"assignee\":\"Sara\"},\"missing_fields\":[\"record_type\"]}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 2.1,
+          "prompt_tokens": 1132,
+          "output_tokens": 69,
+          "load_s": 0.0,
+          "prompt_s": 2.0,
+          "generation_s": 8.5,
+          "done_reason": "stop",
+          "wall_s": 10.6,
+          "over_app_timeout": false,
+          "output_chars": 232,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"TODO\"},\"depends_on\":[1]}],\"summary\":\"Liste les tâches non encore commencées de Sara.\"}"
+        },
+        {
+          "agent": "planner",
+          "max_output_tokens": 500,
+          "first_token_s": 1.9,
+          "prompt_tokens": 1152,
+          "output_tokens": 72,
+          "load_s": 0.0,
+          "prompt_s": 1.8,
+          "generation_s": 8.9,
+          "done_reason": "stop",
+          "wall_s": 10.7,
+          "over_app_timeout": false,
+          "output_chars": 234,
+          "output": "{\"steps\":[{\"id\":1,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[]},{\"id\":2,\"tool\":\"tasks.list\",\"args\":{\"assignee\":\"Sara\",\"status\":\"all\"},\"depends_on\":[1] }],\"summary\":\"Liste les tâches assignées à Sara.\"}"
+        }
+      ]
+    }
+  ]
+}
