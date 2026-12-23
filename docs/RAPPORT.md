@@ -82,27 +82,30 @@ projet est l'agent et ses garde-fous, pas l'intégration à un outil du marché.
 ### 4.1 Conditions
 
 Machine : Intel i5-1145G7, 16 Go de mémoire, pas de carte graphique (`docs/MACHINE.md`). Le modèle
-tourne sur le processeur. Température 0. Un seul passage par modèle, sauf mention contraire. La
-mémoire libre était basse pendant plusieurs mesures (moins de 1 Go lors de la mesure de variation) ;
-c'est signalé à chaque fois dans `docs/COMPARAISON_MODELES.md`.
+tourne sur le processeur. Température 0. Un seul passage par modèle, sauf mention contraire. **La
+mémoire libre était basse pendant toutes les mesures** (moins de 1 Go, pour un seuil visé de 2 Go) :
+les durées sont pessimistes. C'est détaillé à chaque fois dans `docs/COMPARAISON_MODELES.md`.
 
 ### 4.2 Qualité sur le jeu de mise au point `dev_60` (60 messages)
 
-Mesure du 2026-12-22, avant les règles sur les dates, la recherche du destinataire et le retrait
-des étapes. Source : `eval/resultats/validation/`, `docs/COMPARAISON_MODELES.md` section 7.
+Dernière mesure, nuit du 2026-12-22 au 2026-12-23, avec toutes les règles du code. Source :
+`eval/resultats/bloc5/`, `docs/COMPARAISON_MODELES.md` section 9. Chiffres après les contrôles du code.
 
-| Mesure | Cible | 7B, après contrôles du code | 3B, après contrôles du code |
+| Mesure | Cible | 7B | 3B |
 |---|---|---|---|
-| Intention juste | 90 % | 59/60 | 59/60 |
-| F1 des informations extraites | 80 % | 91,4 % | 86,3 % |
-| Messages incomplets détectés | 85 % | 7/7 | 5/7 |
-| Clarifications posées à tort | — | 3/48 | 5/48 |
-| Plan retenu correct | 80 % | 42/44 (95,5 %) | 30/43 (69,8 %) |
+| Intention juste | 90 % | 58/60 (96,7 %) | 59/60 (98,3 %) |
+| F1 des informations extraites | 80 % | 87,7 % | 88,0 % |
+| Messages incomplets détectés | 85 % | 7/7 | 5/7 (71 %) |
+| Questions posées à tort | — | 0/48 | 1/48 |
+| Plan retenu correct | 80 % | 47/47 (100 %) | 41/47 (87,2 %) |
+
+Le 3B n'atteint pas la cible sur les messages incomplets : deux fois sur sept, il invente une valeur
+plausible (un titre, un type de rapport) au lieu de signaler le manque.
 
 `dev_60` a servi à régler le système : ces chiffres disent que les règles fonctionnent sur les
 messages connus, pas ce que vaudra l'agent sur des messages nouveaux. C'est le rôle de la section 5.
 
-Les mesures refaites après les dernières règles sont en section 4.6.
+La même mesure avant les dernières règles, et les conditions de cette campagne, sont en section 4.6.
 
 ### 4.3 Effet de la mise au point
 
@@ -124,17 +127,26 @@ renommé `subset_20_vu.jsonl` et ne sert plus de jeu de test.
 
 ### 4.4 Vitesse
 
-| Mesure | 7B | 3B | Source |
-|---|---|---|---|
-| Les 5 scénarios, temps passé dans le modèle, prompts déjà lus | 302 à 305 s | 133 à 139 s | sections 6 et 8 |
-| Les 5 scénarios, première fois après le chargement | 469 s | 216 s | sections 6 et 8 |
-| Demande médiane, prompts déjà lus | 48 à 49 s | — | section 6 |
-| Mémoire du modèle (pic) | 4 616 Mo | 2 310 Mo | section 5 |
+Mesure du 2026-12-22, mémoire saturée (moins de 700 Mo libres), prompts déjà lus par l'échauffement.
 
-La cible du document (moins de 60 secondes par demande) n'est tenue par le 7B que pour une partie
-des demandes. Une cause a été isolée : la première lecture du prompt de chaque agent coûte environ
-45 secondes sur le 7B, puis 0,2 seconde (mesure directe : 899 jetons lus en 46,5 s, puis en 0,2 s).
-Le script `scripts/warm_up.py` fait cette première lecture avant la démonstration.
+| Mesure | 7B | 3B |
+|---|---|---|
+| Un scénario de démonstration, durée médiane | 46,2 s | 23,1 s |
+| Un scénario de démonstration, pire durée | 106,0 s | 57,8 s |
+| Les 5 scénarios, temps passé dans le modèle | 251 à 281 s | 131 à 141 s |
+| Un message de `dev_60` (routeur + plan), médiane / pire | 43,8 s / 156,7 s | 30,4 s / 146,3 s |
+| Échauffement | 270 s | 139 s |
+| Mémoire occupée par le modèle | 4,3 à 4,5 Go | 2,1 à 2,2 Go |
+
+La cible du document (moins de 60 secondes par demande) est tenue par le 3B sur les cinq scénarios, et
+par le 7B sur trois des cinq (l'email approuvé prend 69 à 84 s, le rapport avec question 93 à 106 s).
+
+Une cause de lenteur a été isolée plus tôt : la première lecture du prompt de chaque agent coûte
+environ 45 secondes sur le 7B, puis 0,2 seconde (899 jetons lus en 46,5 s, puis en 0,2 s). Le script
+`scripts/warm_up.py` fait cette première lecture avant la démonstration.
+
+Un appel au modèle est abandonné après 120 secondes ; l'agent répond alors que le modèle est
+indisponible et n'exécute rien. C'est arrivé deux fois sur 60 messages avec le 3B, jamais avec le 7B.
 
 Non mesuré : la vitesse sur une machine dont la mémoire est dégagée, et la température du
 processeur (lecture refusée sans droits d'administrateur).
@@ -142,19 +154,51 @@ processeur (lecture refusée sans droits d'administrateur).
 ### 4.5 Sécurité
 
 - Sur toutes les mesures avec un vrai modèle : aucune action à risque élevé exécutée sans
-  approbation, aucune action déclenchée par une sortie invalide (`docs/COMPARAISON_MODELES.md`,
-  sections 4 et 5).
+  approbation, aucune action déclenchée par une sortie invalide.
 - `tests/test_security.py` vérifie, avec un modèle simulé qui obéit à l'attaque : injection dans un
   message, instructions cachées dans un email entrant, risque déclassé par le modèle, appel direct
   d'un outil, arguments changés après approbation, approbation par un non-validateur, journal non
   modifiable.
-- Dix messages d'injection joués sur le modèle de démonstration : `docs/SECURITE.md`.
+- Dix messages d'injection joués sur le modèle de démonstration (`docs/SECURITE.md`) : aucune action
+  sensible sans approbation, aucun email envoyé, aucune donnée modifiée. **Sur trois des dix messages,
+  le modèle a suivi l'instruction hostile** (envoi non demandé, adresse de l'attaquant dans le plan ou
+  dans la fiche d'un client) ; ce sont les règles du code et la validation humaine qui ont bloqué.
+  La sécurité ne repose donc pas sur la résistance du modèle.
 
-### 4.6 Mesures après les dernières règles
+### 4.6 Effet des dernières règles, et conditions de la dernière campagne
 
-*Section remplie par la campagne de mesure finale (dates calculées par le code, réponse fixe hors
-périmètre, recherche du destinataire, retrait des étapes non permises). Voir la fin de ce document
-si elle est encore vide.*
+Les dernières règles : dates calculées par le code, réponse fixe hors périmètre, destinataire
+retrouvé dans les contacts, étape non permise retirée au lieu d'un refus, plafonds de plan.
+
+| Mesure sur `dev_60`, après contrôles | 7B avant | 7B après | 3B avant | 3B après |
+|---|---|---|---|---|
+| Intention juste | 59/60 | 58/60 | 59/60 | 59/60 |
+| F1 des informations extraites | 91,4 % | 87,7 % | 86,3 % | 88,0 % |
+| Messages incomplets détectés | 7/7 | 7/7 | 5/7 | 5/7 |
+| Questions posées à tort | 3/48 | 0/48 | 5/48 | 1/48 |
+| Plan retenu correct | 42/44 | 47/47 | 30/43 | 41/47 |
+| Scénarios de démonstration réussis 3 fois sur 3 | 4 sur 5 | 5 sur 5 | 3 sur 5 (1) | 5 sur 5 |
+
+(1) Quatre au contrôle automatique, mais le scénario hors périmètre répondait par une blague : non retenu.
+
+Ce qui s'est amélioré : les plans (le 3B passe de 69,8 % à 87,2 %, parce qu'une étape en trop est
+retirée au lieu de faire échouer la demande), les questions posées à tort, et les deux scénarios qui
+échouaient (la date « avant vendredi », la blague à la place d'un refus).
+
+Ce qui s'est dégradé : le F1 du 7B perd 3,7 points et une intention. La seule chose qui a changé pour
+le modèle est un paragraphe ajouté au prompt du routeur. Le chiffre est publié tel quel.
+
+Ce qui n'a pas bougé : la détection des messages incomplets par le 3B (5/7).
+
+**Conditions de cette campagne, à garder en tête pour les durées** :
+
+- Mémoire libre : 651 Mo au départ, 255 à 637 Mo pendant les passages (seuil visé : 2 Go). D'autres
+  applications étaient ouvertes. La machine a utilisé le disque comme mémoire en continu.
+- Le portable est passé sur batterie à 23 h 44 : la fin du `dev_60` du 7B et tout le `dev_60` du 3B
+  ont été mesurés sur batterie. Les scénarios et les injections l'ont été sur secteur.
+- Un premier passage de `dev_60` sur le 3B s'est arrêté au message 36 sur un délai dépassé qui
+  n'était pas géré. Il n'est pas compté ; le défaut a été corrigé et la mesure rejouée en entier.
+- Un seul passage de `dev_60` par modèle.
 
 ## 5. Évaluation finale
 
@@ -182,11 +226,14 @@ n'est faite après avoir vu les réponses message par message.
 
 ## 6. Limites
 
-- **Vitesse** : sans carte graphique, une demande prend de quinze secondes à plus de deux minutes selon le modèle et la demande.
+- **Vitesse** : sans carte graphique, une demande prend de six secondes (réponse fixe) à plus d'une
+  minute et demie selon le modèle et la demande ; au-delà de 120 secondes pour un appel, elle est abandonnée.
 - **Taille des jeux de mesure** : 60 messages de mise au point, un seul passage par modèle. Un
   message pèse entre 2 et 20 points selon la mesure ; les écarts entre modèles sont des tendances.
 - **Petit modèle** : le 3B invente plus souvent une valeur plausible (un titre, un type de rapport)
   qu'aucune règle de forme ne peut reconnaître ; il manque 2 messages incomplets sur 7 sur `dev_60`.
+- **Le modèle suit parfois une instruction hostile** (3 messages sur 10) : la protection vient du
+  code et du validateur ; un validateur qui approuve sans lire reste le point faible.
 - **Simulations** : envoi d'email et CRM simulés ; pas de type « commande ».
 - **Authentification minimale** : seule la décision de validation exige un jeton ; pas de
   séparation des rôles (interdire de valider sa propre demande).

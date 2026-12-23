@@ -1,4 +1,5 @@
 """Tests de l'appel structuré avec relance."""
+import httpx
 import pytest
 
 from app import llm
@@ -109,4 +110,16 @@ def test_client_ollama_panne_reseau(monkeypatch):
 
     monkeypatch.setattr(client._client, "chat", panne)
     with pytest.raises(llm.LLMUnavailableError):
+        client.chat([], {})
+
+
+def test_client_ollama_delai_depasse(monkeypatch):
+    """Un appel plus long que le délai devient « indisponible », pas une erreur non gérée."""
+    client = llm.OllamaClient()
+
+    def trop_long(**kwargs):
+        raise httpx.ReadTimeout("timed out")
+
+    monkeypatch.setattr(client._client, "chat", trop_long)
+    with pytest.raises(llm.LLMUnavailableError, match="délai"):
         client.chat([], {})

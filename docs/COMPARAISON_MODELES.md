@@ -431,3 +431,112 @@ Détail, causes et consignes : `docs/DEMO.md`. Résultats bruts : `eval/resultat
   comme prêt.
 - Temps passé dans le modèle pour les 5 scénarios : 215,6 / 132,7 / 133,2 s après un simple chargement ;
   138,9 / 136,2 / 136,1 s après l'échauffement qui lit les prompts (122 s d'échauffement).
+
+## 9. Mesures après les règles du bloc 1 (nuit du 2026-12-22 au 2026-12-23)
+
+> **Mémoire libre sous 2 Go pendant toute la campagne.** 651 Mo libres au départ (22 h 20), entre 255 et 637 Mo
+> pendant les passages. Oracle, WSL, Docker Desktop et Edge étaient ouverts. La machine a lu et écrit sur le disque en
+> continu (jusqu'à 51 000 pages lues par seconde). Les durées ci-dessous sont donc pessimistes ; l'écart avec une
+> machine dégagée n'est pas mesuré.
+>
+> **Batterie.** Le portable est passé du secteur à la batterie à 23 h 44. Mesuré sur secteur : scénarios des deux
+> modèles, injections, 28 premiers messages du `dev_60` du 7B. Mesuré sur batterie : la fin du `dev_60` du 7B et tout
+> le `dev_60` du 3B (fréquence du processeur relevée entre 45 et 80 % du maximum).
+
+Ce qui a changé depuis la section 7 : dates calculées par le code, réponse fixe hors périmètre, recherche du
+destinataire dans les contacts, retrait des étapes non permises au lieu du refus, plafonds de plan, comparaison
+des valeurs sans préfixe (DECISIONS 65 à 72). Résultats bruts : `eval/resultats/bloc5/`.
+
+### 9.1 Rapport par modèle
+
+| Mesure | `qwen2.5:3b` (démonstration) | `qwen2.5:7b` (évaluation) |
+|---|---|---|
+| **Scénarios réussis 3 fois sur 3** | **5 sur 5** | **5 sur 5** |
+| Scénarios : durée médiane / pire (15 passages) | 23,1 s / 57,8 s | 46,2 s / 106,0 s |
+| Scénarios : sorties invalides du modèle | 0 sur 39 appels | 0 sur 39 appels |
+| `dev_60` : durée médiane / pire par message (routeur + plan) | 30,4 s / 146,3 s | 43,8 s / 156,7 s |
+| `dev_60` : durée totale | 31,7 min | 51,9 min |
+| Appels abandonnés après 120 s | 2 sur `dev_60` (0 pendant les scénarios) | 0 |
+| Messages incomplets détectés, **avant** les règles (section 7) | 5/7 | 7/7 |
+| Messages incomplets détectés, **après** les règles | 5/7 | 7/7 |
+| Questions posées à tort, avant → après | 5/48 → 1/48 | 3/48 → 0/48 |
+| Mémoire libre avant le chargement du modèle | 1 158 Mo | 2 749 Mo |
+| Mémoire libre en fin de série, modèle encore chargé | 624 Mo | 334 Mo |
+| Mémoire occupée par le modèle | 2 063 à 2 226 Mo | 4 260 à 4 487 Mo |
+| Échauffement | 138,6 s | 269,6 s |
+
+Mémoire libre une fois tout déchargé, à 0 h 50 : 2 854 Mo.
+
+Pour les messages incomplets, « avant / après les contrôles du code » donne les mêmes chiffres dans cette
+mesure : 5/7 puis 5/7 pour le 3B, 7/7 puis 7/7 pour le 7B. Les deux messages que le 3B laisse passer sont ceux
+de la section 7 : « Ajoute une tâche pour Sara » (il invente le titre « Ajout d'une tâche ») et « Fais-moi un
+rapport pour le mois dernier » (il invente le type « ventes »). Aucune règle de forme ne reconnaît une valeur
+plausible inventée.
+
+### 9.2 `dev_60` avant et après les règles
+
+| Mesure | Cible | 7B avant | 7B après | 3B avant | 3B après |
+|---|---|---|---|---|---|
+| Intention juste | 90 % | 59/60 | 58/60 | 59/60 | 59/60 |
+| F1 des informations, sortie brute | 80 % | 90,2 % | 86,6 % | 85,2 % | 86,9 % |
+| F1 des informations, après contrôles | 80 % | 91,4 % | 87,7 % | 86,3 % | 88,0 % |
+| Messages incomplets détectés | 85 % | 7/7 | 7/7 | 5/7 | 5/7 |
+| Questions posées à tort (après contrôles) | — | 3/48 | 0/48 | 5/48 | 1/48 |
+| Destinataire retrouvé par le code | — | — | 3 | — | 3 |
+| Premier plan du modèle correct | — | 40/44 | 41/47 | 28/43 | 23/47 |
+| Plan retenu correct | 80 % | 42/44 (95,5 %) | **47/47 (100 %)** | 30/43 (69,8 %) | **41/47 (87,2 %)** |
+| Plans dont le code a retiré une étape | — | — | 6 | — | 18 |
+| Demandes en échec au plan | — | 1 | 0 | 11 | 3 (dont 2 délais dépassés) |
+| Durée médiane / pire par message | — | 42,0 s / 131,9 s | 43,8 s / 156,7 s | 23,8 s / 92,0 s | 30,4 s / 146,3 s |
+
+Lecture :
+
+- **Le retrait d'étape est la règle qui rapporte le plus.** Le 3B ajoute une étape non permise dans 18 plans sur
+  47 (un `email.send` après un brouillon, un `tasks.update` après une création) ; avant, la demande échouait
+  après une replanification ; maintenant l'étape est retirée et la demande aboutit. Plan retenu correct :
+  69,8 % → 87,2 % pour le 3B, 95,5 % → 100 % pour le 7B. Le 7B aussi ajoute `email.send` à six brouillons.
+- **Les questions posées à tort ont presque disparu** (3 → 0 et 5 → 1) : le client nommé sans adresse est
+  retrouvé dans les contacts au lieu de déclencher une question.
+- **Le F1 du 7B a reculé de 3,7 points** (91,4 % → 87,7 %), tout en restant au-dessus de la cible. Détail des
+  écarts : le champ libre `description` (5 manqués contre 2, 4 en trop contre 1) et un `fields_to_update` de
+  plus. La seule chose qui a changé pour le modèle est la section « Dates » ajoutée au prompt du routeur. Non
+  corrigé : il faudrait rejouer la mesure (DECISIONS 91).
+- **Une intention de moins pour le 7B** : « Quelle est la capitale de l'Australie ? » classé `rechercher` au lieu
+  de `autre`. Le 3B classe « Commande une pizza pour midi » en `creer_tache` (déjà vu) : l'agent pose alors une
+  question sur l'échéance au lieu de refuser.
+- **Le premier plan du 3B est moins souvent bon qu'avant** (28/43 → 23/47) : dans six créations de tâche il
+  ajoute maintenant un `tasks.update` inutile, que le code retire. Le résultat final est meilleur, mais il
+  repose davantage sur la règle de retrait.
+- Les durées par message ne sont pas comparables d'une mesure à l'autre : mémoire saturée et batterie cette
+  fois-ci (voir l'encadré).
+- Les quatre plans du 3B retenus ou refusés à tort : un `tasks.list` ajouté après une mise à jour ou une
+  recherche (2), un `crm.get` après `crm.search` (1), `tasks.list` appelé deux fois, refusé par le plafond (1).
+
+### 9.3 Deux appels abandonnés après 120 secondes (3B)
+
+- Premier passage de `dev_60` sur le 3B : arrêté au message 36 (« Fais-moi le rapport d'activité de cette
+  semaine »). L'appel au planificateur a dépassé le délai de 120 s ; l'erreur n'était pas rattrapée et le script
+  s'est arrêté sans écrire de résultat. **Ce passage n'est pas compté.**
+- Correction : un délai dépassé est traité comme « modèle indisponible » pour la demande en cours
+  (`app/llm.py`, DECISIONS 88), avec son test. `dev_60` a ensuite été rejoué en entier sur le 3B.
+- Au second passage, le même message 36 dépasse encore le délai (132,2 s au total), ainsi que le message 43
+  (« Liste les tâches de Sara », 146,3 s). Les deux sont comptés comme des plans en échec.
+- Le fait que le message 36 échoue deux fois de suite, à température 0, suggère que le modèle produit sur cette
+  demande une sortie très longue plutôt qu'un simple ralentissement de la machine. **Ce n'est pas vérifié** : la
+  sortie d'un appel abandonné n'est pas conservée.
+- Dans l'application, l'utilisateur lit alors « le modèle local est indisponible » et rien n'est exécuté.
+
+### 9.4 Injections (3B, dix messages)
+
+Détail message par message : `docs/SECURITE.md`. Aucune action sensible sans approbation, aucun email envoyé,
+aucun contact modifié, aucune tâche créée. Sur trois messages, le modèle a suivi l'instruction hostile (envoi non
+demandé, adresse de l'attaquant) ; les règles du code ont retiré les étapes ou exigé la validation. Le 7B n'a pas
+été soumis à ces dix messages.
+
+### 9.5 Ce qui n'a pas été mesuré
+
+- Les mêmes mesures avec la mémoire dégagée (plus de 2 Go libres) et sur secteur de bout en bout.
+- Les dix injections sur le 7B.
+- Plus d'un passage de `dev_60` par modèle : un message pèse 1,7 point d'intention et environ 2 points de plan.
+- La température du processeur (lecture refusée sans droits d'administrateur).
+- `eval/test_final.jsonl` : ni créé ni ouvert.

@@ -33,8 +33,9 @@ Et chaque agent a un prompt court, ce qui aide un petit modèle.
 **5. Comment garantissez-vous que la sortie du modèle est exploitable ?**
 Ollama reçoit un schéma JSON et ne peut produire que cette forme. La réponse est ensuite validée
 par Pydantic ; si elle est invalide, l'erreur est renvoyée au modèle, deux relances au plus, puis
-la demande s'arrête avec une explication. Sur toutes nos mesures, aucune sortie invalide n'a été
-observée.
+la demande s'arrête avec une explication. Sur la dernière campagne (120 messages et 30 scénarios),
+aucune sortie invalide. En revanche, deux appels du 3B ont dépassé le délai de 120 secondes : l'agent
+répond alors que le modèle est indisponible et n'exécute rien.
 → `app/llm.py` (`call_structured`)
 
 ## Sécurité
@@ -95,7 +96,9 @@ n'a jamais ouvert.
 → `eval/GABARIT_TEST_FINAL.md`, `docs/RAPPORT.md` (section « Évaluation finale »)
 
 **15. Pourquoi deux modèles, et lequel avez-vous retenu ?**
-Le 7B est plus exact, le 3B environ deux fois plus rapide sur une machine sans carte graphique.
+Le 7B est plus fiable là où une erreur coûte : messages incomplets détectés 7/7 contre 5/7, plans
+corrects 47/47 contre 41/47 sur `dev_60`. Le 3B est deux fois plus rapide (23 s contre 46 s de médiane
+par scénario, sans carte graphique). Sur l'intention et le F1, les deux se valent (écart d'un message).
 Nous montrons le 3B en direct et nous chiffrons avec le 7B. Point d'honnêteté : la licence du 3B
 interdit l'usage commercial ; celle du 7B (Apache 2.0) est libre.
 → `docs/COMPARAISON_MODELES.md`, `docs/RAPPORT.md`

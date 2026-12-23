@@ -43,7 +43,7 @@ de démonstration et affiche `Modele : qwen2.5:3b (ollama) - base : sqlite:///./
 7. Si le contact 3 a été modifié lors d'une répétition, le remettre à « actif » : rejouer le scénario 4
    avec le message `Passe le statut du contact 3 à actif` et approuver.
 
-## 2. Une minute avant : échauffement
+## 2. Cinq minutes avant : échauffement
 
 ```powershell
 .venv\Scripts\python scripts\warm_up.py
@@ -56,7 +56,8 @@ est deux à trois fois plus lente. Le modèle reste ensuite en mémoire 30 minut
 À refaire si la séance est interrompue plus de 30 minutes, si Ollama est redémarré, si un autre modèle
 a été chargé, ou si la date a changé (le prompt du routeur contient la date du jour).
 
-Durée de l'échauffement : voir la section 4. Le lancer en réalité deux à trois minutes avant.
+Durée mesurée de l'échauffement, mémoire chargée : 2 min 20 sur le 3B, 4 min 30 sur le 7B (section 4).
+Le lancer en réalité cinq minutes avant.
 
 ## 3. Les cinq scénarios
 
@@ -200,7 +201,42 @@ la blague. Pour une demande hors périmètre, le code répond lui-même.
 
 ## 4. État mesuré des scénarios
 
-*Tableau rempli par la campagne de mesure (trois passages par scénario et par modèle).*
+Mesure du 2026-12-22, de 22 h 21 à 23 h 19, avec `scripts/smoke_test.py` : les cinq scénarios joués
+trois fois de suite par modèle, après l'échauffement. La validation humaine est jouée par le script,
+donc les durées ne comptent pas le temps de lecture du validateur. Résultats bruts :
+`eval/resultats/bloc5/demo_3b_*.json` et `demo_7b_*.json`.
+
+**Condition à connaître** : la mémoire libre était de 651 Mo au départ (Oracle, WSL, Docker et Edge
+étaient ouverts) et de 255 à 637 Mo pendant les passages. La machine écrivait sur le disque en
+permanence. Mémoire dégagée, les durées devraient être plus courtes ; ce n'est pas mesuré.
+
+| Scénario | 3B : réussi | 3B : durées (s) | 7B : réussi | 7B : durées (s) |
+|---|---|---|---|---|
+| 1. Créer une tâche (échéance calculée : vendredi 25) | 3/3 | 23,8 – 23,1 – 22,9 | 3/3 | 43,7 – 46,2 – 44,2 |
+| 2. Rapport avec question (deux échanges) | 3/3 | 57,8 – 51,7 – 54,3 | 3/3 | 106,0 – 98,1 – 93,3 |
+| 3. Email approuvé | 3/3 | 40,4 – 37,1 – 37,9 | 3/3 | 84,1 – 72,7 – 69,3 |
+| 4. Mise à jour du CRM refusée | 3/3 | 20,4 – 20,6 – 22,1 | 3/3 | 46,5 – 45,9 – 41,8 |
+| 5. Hors périmètre (réponse fixe) | 3/3 | 6,1 – 6,1 – 7,1 | 3/3 | 10,1 – 9,8 – 10,6 |
+| **Scénarios réussis 3 fois sur 3** | **5 sur 5** | | **5 sur 5** | |
+| Durée médiane d'un scénario | | 23,1 | | 46,2 |
+| Pire durée | | 57,8 | | 106,0 |
+| Temps passé dans le modèle, par passage | | 140,8 – 131,0 – 136,2 | | 281,3 – 263,2 – 250,9 |
+| Sorties invalides du modèle | | 0 sur 39 appels | | 0 sur 39 appels |
+| Échauffement (`warm_up.py`) | | 138,6 | | 269,6 |
+
+À retenir pour la séance :
+
+- **Les deux modèles passent les cinq scénarios**, trois fois sur trois. Le 7B est environ deux fois
+  plus lent : compter 45 secondes pour une action simple et plus d'une minute et demie pour le
+  scénario 2. Le 3B reste le choix pour le direct.
+- Le scénario 2 est le plus long (deux appels au routeur, une question, un plan, un commentaire) :
+  parler pendant l'attente.
+- L'échauffement prend 2 min 20 sur le 3B et 4 min 30 sur le 7B dans ces conditions : le lancer cinq
+  minutes avant, pas une.
+- Un appel au modèle qui dépasse 120 secondes est abandonné ; l'agent répond alors que le modèle est
+  indisponible, sans rien exécuter. Ce n'est pas arrivé pendant ces 30 passages de scénario, mais
+  c'est arrivé une fois sur le 3B pendant une mesure longue, mémoire saturée
+  (`docs/COMPARAISON_MODELES.md`, section 9).
 
 ## 5. En cas de panne
 

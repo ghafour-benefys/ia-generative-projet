@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from typing import Callable, Protocol, TypeVar
 
+import httpx
 import ollama
 from pydantic import BaseModel, ValidationError
 
@@ -60,7 +61,9 @@ class OllamaClient:
                                                               DEFAULT_MAX_OUTPUT_TOKENS)},
                 keep_alive=self._keep_alive,
             )
-        except (ollama.ResponseError, ConnectionError, OSError) as exc:
+        except httpx.TimeoutException as exc:
+            raise LLMUnavailableError("Ollama indisponible : délai de réponse dépassé") from exc
+        except (ollama.ResponseError, ConnectionError, OSError, httpx.HTTPError) as exc:
             raise LLMUnavailableError(f"Ollama indisponible : {exc}") from exc
         return response.message.content or ""
 

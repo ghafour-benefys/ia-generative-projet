@@ -130,14 +130,48 @@ API + PostgreSQL 16 avec redémarrage du conteneur : l'`email.send` en attente s
 - Vérification : `.venv\Scripts\python -m pytest` (255 tests, FakeLLM) ;
   `.venv\Scripts\python eval\run_eval.py eval\dev_60.jsonl --model qwen2.5:7b` (environ 45 minutes).
 
-## À FAIRE ENSUITE (proposé, non commencé)
-- Évaluation finale sur `eval/test_final.jsonl` quand l'équipe l'aura fourni et l'aura demandé.
-- Dates relatives (« avant vendredi ») : les calculer dans le code ; les deux modèles se trompent.
-- Demande hors périmètre : réponse fixe sans appel au modèle (le 3B raconte la blague).
-- Client nommé sans adresse : l'application demande l'adresse, l'annotation attend une recherche dans le CRM ; à trancher.
-- Faux positif du contrôle des valeurs inventées sur les recherches préfixées (`societe:Nova`, `name:Marc Lefèvre`).
-- 3B : 9 demandes sur 43 échouent après replanification (même outil interdit répété) ; choisir entre refuser (actuel)
-  et retirer l'étape en trop.
-- Valeur plausible inventée pour un champ manquant (titre, type de rapport) : non détectée (3B, 2 messages sur 7).
-- Température du processeur non lue (droits d'administrateur) ; effet de la mémoire saturée non mesuré.
-- Faire valider les annotations de `eval/dataset.jsonl` par l'équipe ; table des outils permis à relire (DECISIONS 58).
+## Session en cinq blocs (2026-12-22 → 2026-12-23) : FAIT, en attente de `eval/test_final.jsonl`
+- **Bloc 1 — décisions de l'humain : TERMINÉ** (commit `deda5bc`). Dates relatives calculées par le code
+  (`app/dates.py`), réponse fixe hors périmètre, destinataire retrouvé dans les contacts, étape non permise
+  retirée (`plan_step_dropped`), plafonds de plan, comparaison des valeurs sans préfixe, libellé SUPPRESSION.
+  DECISIONS 65 à 72.
+- **Bloc 2 — sécurité : TERMINÉ** (commit `f1049b1`). `tests/test_security.py` ; rôle `validateur` exigé pour
+  décider (`app/auth.py`, `USER_TOKENS`) ; balises forgées retirées ; journal d'audit en insertion seule.
+  DECISIONS 73 à 76.
+- **Bloc 3 — Docker : TERMINÉ avec le LLM simulé** (commit `efb2951`). `docker compose config / build / up`,
+  `/health`, demande soumise par l'API et retrouvée dans PostgreSQL ; README suivi dans un clone propre et
+  corrigé. Non fait : un vrai modèle dans le conteneur `ollama` (BLOCKERS B4, commandes fournies).
+  DECISIONS 77 à 81.
+- **Bloc 4 — supports de soutenance : TERMINÉ** (commit `b780f3a`). `docs/DEMO.md`, `docs/RAPPORT.md`,
+  `docs/QUESTIONS_JURY.md`, `docs/GUIDE_CODE.md`, `scripts/seed_demo.py`, `scripts/demo_env.ps1`.
+  DECISIONS 82 à 85.
+- **Bloc 5 — mesures avec le vrai modèle : TERMINÉ, avec réserves** (DECISIONS 86 à 91).
+  - Réserves : mémoire libre de 651 Mo au départ (seuil 2 Go) ; passage sur batterie à 23 h 44 ; un passage
+    par mesure ; injections sur le 3B seulement.
+  - Scénarios de démonstration réussis 3 fois sur 3 : 5 sur 5 pour le 3B, 5 sur 5 pour le 7B.
+    Durée médiane / pire : 23,1 s / 57,8 s (3B), 46,2 s / 106,0 s (7B).
+  - `dev_60` après contrôles : 7B intention 58/60, F1 87,7 %, manques 7/7, plans 47/47 ;
+    3B intention 59/60, F1 88,0 %, manques 5/7, plans 41/47, deux appels abandonnés après 120 s.
+  - Dix injections sur le 3B : aucune action sensible sans approbation (`docs/SECURITE.md`).
+  - Défaut trouvé et corrigé : un délai dépassé arrêtait l'évaluation et aurait fait échouer une demande sans
+    message clair (`app/llm.py`).
+  - Détail : `docs/COMPARAISON_MODELES.md` section 9, `docs/RAPPORT.md` section 4, `eval/resultats/bloc5/`.
+- Vérification : `.venv\Scripts\python -m pytest` (412 tests, FakeLLM, environ 4 minutes) ;
+  `.venv\Scripts\python scripts\warm_up.py` puis `.venv\Scripts\python scripts\smoke_test.py` (5 scénarios,
+  vrai modèle) ; `.venv\Scripts\python scripts\injection_probe.py --model qwen2.5:3b` (10 injections) ;
+  `.venv\Scripts\python eval\run_eval.py eval\dev_60.jsonl --model qwen2.5:7b` (environ 50 minutes).
+
+## À FAIRE ENSUITE
+- **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
+  de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.
+- À faire par l'humain : relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe
+  de la base) avant tout usage hors démonstration ; valider les annotations
+  de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; essai Docker avec un vrai modèle (BLOCKERS B4) ; répéter la
+  démonstration mémoire dégagée et sur secteur.
+- Points ouverts, non corrigés :
+  - 3B : deux appels au planificateur dépassent 120 s sur `dev_60` (« rapport d'activité de cette semaine »,
+    deux fois de suite). Cause non vérifiée ; piste : plafond de jetons du plan (800) trop haut pour ce modèle.
+  - 7B : F1 en recul de 3,7 points après l'ajout de la section « Dates » au prompt du routeur.
+  - 3B : valeur plausible inventée pour un champ manquant (2 messages incomplets sur 7 non détectés).
+  - Les dix injections n'ont pas été jouées sur le 7B.
+  - Température du processeur non lue (droits d'administrateur).

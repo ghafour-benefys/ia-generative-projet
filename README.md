@@ -276,16 +276,26 @@ et sortie après les contrôles de l'application ; le plan est noté à part.
 **Ces annotations ont été rédigées par l'agent de code et restent à valider par l'équipe**
 (voir [eval/README.md](eval/README.md)).
 
-| Mesure | Cible | LLM simulé (`fake`) | Modèle A : ………… | Modèle B : ………… |
-|---|---|---|---|---|
-| Exactitude de l'intention | ≥ 90 % | 98,8 % | à mesurer | à mesurer |
-| F1 des entités | ≥ 80 % | 97,1 % | à mesurer | à mesurer |
-| Détection des manques | ≥ 85 % | 91,7 % | à mesurer | à mesurer |
-| Exactitude du plan | ≥ 80 % | 98,3 % | à mesurer | à mesurer |
+Mesure sur `eval/dev_60.jsonl` (60 messages), nuit du 2026-12-22 au 2026-12-23, après les contrôles du code :
 
-La colonne « LLM simulé » mesure des règles par mots-clés écrites en même temps que le jeu de données :
-elle prouve que l'évaluation tourne, **pas** la qualité d'un modèle. La comparaison de deux modèles
-locaux (étape 8 du document) reste à faire par l'équipe, avec Ollama.
+| Mesure | Cible | `qwen2.5:7b` | `qwen2.5:3b` |
+|---|---|---|---|
+| Exactitude de l'intention | ≥ 90 % | 96,7 % (58/60) | 98,3 % (59/60) |
+| F1 des entités | ≥ 80 % | 87,7 % | 88,0 % |
+| Détection des manques | ≥ 85 % | 7/7 | 5/7 (71 %) |
+| Exactitude du plan retenu | ≥ 80 % | 100 % (47/47) | 87,2 % (41/47) |
+| Scénarios de démonstration réussis 3 fois sur 3 | — | 5 sur 5 | 5 sur 5 |
+| Durée médiane d'un scénario | < 60 s | 46,2 s | 23,1 s |
+
+À lire avec trois réserves : `dev_60` a servi à régler le système (ce n'est pas un jeu de test) ; un seul
+passage par modèle ; mémoire libre sous 1 Go pendant la mesure, et en partie sur batterie. Détail, mesure
+précédente et limites : [docs/RAPPORT.md](docs/RAPPORT.md) et
+[docs/COMPARAISON_MODELES.md](docs/COMPARAISON_MODELES.md) (section 9). L'évaluation finale sur des messages
+jamais vus (`eval/test_final.jsonl`, écrit par l'équipe) reste à faire.
+
+Avec le LLM simulé, sur `eval/dataset.jsonl` : intention 79/80, F1 97,4 %, plan 59/59. Ces chiffres mesurent des
+règles par mots-clés écrites en même temps que le jeu de données : ils prouvent que l'évaluation tourne, **pas**
+la qualité d'un modèle.
 
 ---
 
