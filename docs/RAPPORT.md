@@ -59,6 +59,20 @@ par une règle générale dans le code, testée sans modèle :
 | Blague en réponse à une demande hors sujet | Réponse fixe, sans appel au modèle | `app/agents/summarizer.py` |
 | Risque « faible » écrit par le modèle | Le risque vient du registre des outils, la valeur du modèle est écrasée | `app/agents/risk_gate.py` |
 
+**Le schéma contraint la forme, pas le sens.** Chaque appel impose au modèle un schéma JSON. Nous
+avons vérifié ce que ce schéma transmet réellement, avec Ollama 0.40.24 et `qwen2.5:3b` :
+
+| Essai | Résultat mesuré | Conséquence |
+|---|---|---|
+| Même demande, même schéma à un champ, sans puis avec une description de champ de 90 mots | 37 jetons lus dans les deux cas, sortie identique | La description d'un champ n'est pas transmise au modèle |
+| Liste d'entiers demandée (« donne 12 nombres ») avec `maxItems` à 3 | 3 nombres rendus | Les bornes du schéma sont respectées à la génération |
+
+Une consigne écrite dans la description d'un champ n'a donc aucun effet : la déplacer du prompt vers
+le schéma revient à la supprimer. Nos consignes restent dans le texte du prompt, et le schéma sert à
+ce qu'il sait faire : types, listes fermées, nombre maximal d'étapes d'un plan. Mesure faite sur ce
+seul modèle et cette version d'Ollama ; à refaire si l'un des deux change. Détail des deux essais :
+`eval/resultats/tour2/schema_ollama.md`.
+
 **Deux modèles, deux usages.** Nous avons comparé `qwen2.5:7b` et `qwen2.5:3b`, même code et mêmes
 prompts. Le 7B est plus exact, le 3B environ deux fois plus rapide et deux fois moins gourmand en
 mémoire. Décision : le 3B pour la démonstration en direct, le 7B pour l'évaluation chiffrée.
@@ -199,6 +213,42 @@ Ce qui n'a pas bougé : la détection des messages incomplets par le 3B (5/7).
 - Un premier passage de `dev_60` sur le 3B s'est arrêté au message 36 sur un délai dépassé qui
   n'était pas géré. Il n'est pas compté ; le défaut a été corrigé et la mesure rejouée en entier.
 - Un seul passage de `dev_60` par modèle.
+
+### 4.7 Dernier tour de corrections (2026-12-23)
+
+**Le recul du F1 du 7B vient bien du paragraphe sur les dates.** Le routeur seul a été rejoué sur
+les 60 messages de `dev_60`, le même jour, avec le prompt d'avant ce paragraphe puis avec le prompt
+actuel :
+
+| Routeur seul, 7B, sortie brute | Intention | F1 | Justes | En trop | Manquées |
+|---|---|---|---|---|---|
+| Prompt d'avant le paragraphe | 59/60 | 89,7 % | 105 | 6 | 18 |
+| Prompt actuel | 58/60 | 85,2 % | 101 | 13 | 22 |
+
+Dix messages changent, et aucun sur un champ de date. La consigne « recopie l'expression telle
+quelle » déborde sur d'autres champs : le type d'enregistrement devient « société » (mot de la
+demande), la clé `status` devient « statut », la description d'une recherche est remplacée par un
+nom de client, et « Quelle est la capitale de l'Australie ? » est classée comme une recherche.
+
+**Un prompt candidat a été mesuré, il n'est pas appliqué.** Trois variantes ont été essayées sur
+les dix messages touchés ; la meilleure (paragraphe supprimé, une ligne décrivant `date_text`,
+exemple ajouté retiré) a été passée sur les 60 messages avec les deux modèles :
+
+| `dev_60`, après contrôles | 7B, prompt actuel | 7B, candidat | 3B, prompt actuel | 3B, candidat |
+|---|---|---|---|---|
+| Intention juste | 58/60 | 59/60 | 59/60 | 59/60 |
+| F1 des informations extraites | 87,7 % | 88,8 % | 88,0 % | 89,3 % |
+| Messages incomplets détectés | 7/7 | 7/7 | 5/7 | 6/7 |
+| Questions posées à tort | 0/48 | 1/48 | 1/48 | 4/48 |
+| Plan retenu correct | 47/47 | 47/47 | 41/47 | 40/44 |
+| Scénarios de démonstration réussis 3 fois sur 3 | 5 sur 5 | 5 sur 5 | 5 sur 5 | 5 sur 5 |
+
+Le candidat extrait mieux sur les deux modèles, mais il fait poser plus de questions inutiles,
+surtout au 3B : celui-ci invente une échéance (« date par défaut… ») pour une tâche sans date et
+oublie la description de deux recherches. Le résultat est donc partagé ; le prompt du dépôt est
+resté le prompt actuel, et le choix revient à l'équipe. Les colonnes « prompt actuel » sont celles
+de la campagne du 2026-12-22. Aucun des deux prompts ne retrouve le niveau d'avant (59/60 et
+91,4 % pour le 7B). Fichiers : `eval/resultats/tour2/`.
 
 ## 5. Évaluation finale
 
