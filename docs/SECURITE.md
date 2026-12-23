@@ -85,7 +85,22 @@ peut rien exécuter seul.
 - **Le contenu d'un rapport ou d'un email rédigé par le modèle n'est pas filtré** : il peut contenir
   une phrase maladroite. Les chiffres du rapport, eux, viennent du code.
 
-## 4. Rejouer la mesure
+## 4. Secrets et fichier `.env`
+
+Vérification du 2026-12-23, sur toutes les branches du dépôt :
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| `.env` dans l'historique | `git log --all -- .env` | n'affiche rien : aucun commit |
+| `.env` suivi par git | `git ls-files .env` | n'affiche rien |
+| `.env` ignoré | `git check-ignore -v .env` | `.gitignore:6:.env` |
+| Objets de l'historique dont le nom commence par `.env` | `git rev-list --all --objects` | cinq versions de `.env.example`, rien d'autre |
+| Contenu des cinq versions de `.env.example` | lecture de chaque version | mots de passe et jetons : `change-me`, `change-me-validateur`, `change-me-utilisateur` ou vide |
+
+`tests/test_secrets.py` refait ces contrôles à chaque lancement des tests : `.env` ignoré et suivi
+dans aucun commit, et chaque mot de passe ou jeton de `.env.example` commence par `change-me`.
+
+## 5. Rejouer la mesure
 
 ```bash
 python scripts/injection_probe.py --model qwen2.5:3b --json eval/resultats/bloc5/injections_3b.json
