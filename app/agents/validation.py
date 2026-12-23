@@ -19,11 +19,13 @@ from app.agents.grounding import fold, mentions, plain
 from app.db.audit import log_event
 from app.db.models import Contact
 from app.schemas import Entities, Intent, IntentType, compute_missing_fields
+from app.tools.reports import REPORT_TYPES
 
 PLACEHOLDERS = frozenset({"null", "none", "n/a", "unknown", "inconnu"})
 EMAIL_FORMAT = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 EMPTY_VALUE = "valeur vide"
 BAD_EMAIL = "format d'adresse invalide"
+BAD_REPORT_TYPE = "type de rapport hors liste"
 EMAIL_INTENTS = (IntentType.PREPARE_EMAIL, IntentType.SEND_EMAIL)
 MIN_NAME_LENGTH = 3
 
@@ -127,11 +129,23 @@ def _fix_recipient(value: str | None, db: Session, request_id: str | None) -> di
     return {"recipient_email": contact.email if contact else None}
 
 
+def _fix_report_type(value: str | None, db: Session, request_id: str | None) -> dict:
+    """Ramène le type de rapport à la liste fermée du code, ou l'efface s'il n'en fait pas partie."""
+    if not value:
+        return {}
+    known = next((kind for kind in REPORT_TYPES if plain(value) == kind), None)
+    if known is None:
+        _reject(db, request_id, "report_type", value, BAD_REPORT_TYPE)
+    return {} if known == value else {"report_type": known}
+
+
 def validate_intent(intent: Intent, db: Session, request_id: str | None = None) -> Intent:
     """Efface les valeurs invalides, recalcule les manques et journalise chaque rejet."""
     updates = _clear_placeholders(intent.entities, db, request_id)
     recipient = updates.get("recipient_email", intent.entities.recipient_email)
     updates.update(_fix_recipient(recipient, db, request_id))
+    report_type = updates.get("report_type", intent.entities.report_type)
+    updates.update(_fix_report_type(report_type, db, request_id))
     if not updates:
         return intent
     entities = intent.entities.model_copy(update=updates)

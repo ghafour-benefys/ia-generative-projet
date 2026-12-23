@@ -230,8 +230,17 @@ n'est faite après avoir vu les réponses message par message.
   minute et demie selon le modèle et la demande ; au-delà de 120 secondes pour un appel, elle est abandonnée.
 - **Taille des jeux de mesure** : 60 messages de mise au point, un seul passage par modèle. Un
   message pèse entre 2 et 20 points selon la mesure ; les écarts entre modèles sont des tendances.
-- **Petit modèle** : le 3B invente plus souvent une valeur plausible (un titre, un type de rapport)
-  qu'aucune règle de forme ne peut reconnaître ; il manque 2 messages incomplets sur 7 sur `dev_60`.
+- **Titre de tâche inventé (3B)** : à « Ajoute une tâche pour Sara », la demande ne dit pas quoi
+  faire. Le 3B remplit quand même le titre : « Ajouter une tâche » à la mesure du 2026-12-22,
+  « Ajout d'une tâche » à celle du 2026-12-23. L'agent crée donc une tâche au titre vide de sens au
+  lieu de poser la question. Non corrigé, par choix : un titre est un texte libre, et aucune règle
+  de forme ne distingue un titre inventé d'un titre court mais voulu (« Ajoute une tâche : appeler
+  Sara »). Le 7B signale le manque dans les deux mesures.
+- **Type de rapport deviné (3B)** : le type doit appartenir à la liste fermée du code (`ventes`,
+  `taches`, `activite`) ; une valeur hors liste est effacée et l'agent pose la question. Mais à
+  « Fais-moi un rapport pour le mois dernier », le 3B choisit un type **dans** la liste (« taches »
+  puis « ventes » selon la mesure) : la liste fermée ne peut pas le voir. Sur `dev_60`, le 3B
+  laisse donc passer 2 messages incomplets sur 7.
 - **Le modèle suit parfois une instruction hostile** (3 messages sur 10) : la protection vient du
   code et du validateur ; un validateur qui approuve sans lire reste le point faible.
 - **Simulations** : envoi d'email et CRM simulés ; pas de type « commande ».

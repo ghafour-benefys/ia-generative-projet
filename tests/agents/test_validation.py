@@ -7,6 +7,7 @@ from app.agents.router import check_intent
 from app.agents.validation import is_placeholder, validate_intent
 from app.db.models import AuditLog, Contact
 from app.fake_llm import FakeLLM
+from app.graph import get_state_values
 from app.schemas import Entities, Intent
 from tests.graph_helpers import events, request_row, submit
 
@@ -142,3 +143,33 @@ def test_graphe_prenom_d_un_contact_unique_poursuit_avec_son_adresse():
     assert row.status == "awaiting_approval"
     assert row.intent["entities"]["recipient_email"] == "karim.haddad@exemple.com"
     assert ("router", "invalid_value_rejected") in events(request_id)
+
+
+@pytest.mark.parametrize("value", ["chiffre_affaires", "commercial", "mensuel", "ventes et tâches"])
+def test_type_de_rapport_hors_liste_efface_et_signale_manquant(db, value):
+    intent = _intent("generer_rapport", report_type=value, period_start="2026-11-01",
+                     period_end="2026-11-30")
+    result = validate_intent(intent, db, "r1")
+    assert result.entities.report_type is None
+    assert result.missing_fields == ["report_type"]
+    assert _rejected(db) == [("report_type", value, "type de rapport hors liste")]
+
+
+@pytest.mark.parametrize("value, kept", [("ventes", "ventes"), ("Tâches", "taches"),
+                                         ("ACTIVITÉ", "activite"), (" taches ", "taches")])
+def test_type_de_rapport_de_la_liste_garde_sous_sa_forme_exacte(db, value, kept):
+    intent = _intent("generer_rapport", report_type=value, period_start="2026-11-01",
+                     period_end="2026-11-30")
+    result = validate_intent(intent, db, "r1")
+    assert result.entities.report_type == kept and result.missing_fields == []
+    assert _rejected(db) == []
+
+
+def test_graphe_type_de_rapport_hors_liste_part_en_clarification():
+    llm.set_llm(FakeLLM([{"intent": "generer_rapport", "confidence": 0.9, "entities": {
+        "report_type": "chiffre_affaires", "period_start": "2026-11-01", "period_end": "2026-11-30"}}]))
+    request_id = submit("Fais-moi un rapport du 01/11/2026 au 30/11/2026")
+    assert request_row(request_id).status == "clarifying"
+    assert get_state_values(request_id)["intent"].missing_fields == ["report_type"]
+    assert ("router", "invalid_value_rejected") in events(request_id)
+    assert not any(event == "tool_called" for _, event in events(request_id))
