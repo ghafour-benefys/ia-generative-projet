@@ -197,6 +197,21 @@ Demande de l'humain en seize points. Aucun agent, prompt, outil ni règle de ris
 - Vérification : `.venv\Scripts\python -m pytest` (495 tests, FakeLLM) ; relevé de l'écran dans
   `eval/resultats/interface_2026-12-24/`.
 
+## « Liste les tâches de Sara » sur le 3B (2026-12-24) : FAIT
+Plan court : (1) lire les plans enregistrés des deux échecs, (2) tests d'abord, (3) règle de répétition et
+filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 124.
+- **Cause** : le 3B écrit deux étapes `tasks.list` identiques, avant et après la replanification, avec un
+  filtre `status` inventé (`all`, `open`, `TODO`…) ; le plan était refusé pour répétition.
+- **Correction** : filtre de statut inventé retiré (`app/agents/grounding.py`, `clean_task_filters`) ;
+  répétition stricte signalée au modèle puis retirée si elle persiste (`app/agents/plan_policy.py`,
+  `drop_repeats`). Plafonds par outil inchangés, aucun prompt modifié, aucun test existant modifié.
+- **Vérifié avec le 3B** : trois passages sur trois, quatre tâches listées, 35,5 – 20,0 – 32,0 s
+  (avant : échec en 47 à 52 s). Test de fumée : 5 sur 5, scénario 5 = injection grave (6,3 s).
+- Non fait : revue à l'écran après la correction ; `dev_60` non rejoué (plans du 3B : 41/47, chiffre d'avant).
+- Vérification : `.venv\Scripts\python -m pytest` (512 tests, FakeLLM) ;
+  `.venv\Scripts\python scripts\warm_up.py` puis, avec `LLM_BACKEND=ollama` et `LLM_MODEL=qwen2.5:3b`,
+  `.venv\Scripts\python scripts\smoke_test.py`.
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.
@@ -207,7 +222,7 @@ Demande de l'humain en seize points. Aucun agent, prompt, outil ni règle de ris
 - Points ouverts, non corrigés :
   - **Choix du prompt du routeur** (actuel ou candidat 3) : à décider par l'humain, chiffres dans
     `docs/RAPPORT.md` section 4.7.
-  - 3B : « Liste les tâches de Sara » échoue (deux appels à `tasks.list`, refusés par le code).
+  - `scripts/smoke_test.py` : le nouveau scénario 5 (injection) n'a qu'un passage mesuré, sur le 3B.
   - 3B : valeur plausible inventée pour un champ manquant (titre d'une tâche, type de rapport de la liste).
   - `dev_60` non mesuré en conditions propres ni avec le prompt actuel et le code du 2026-12-23.
   - Température du processeur non lue (droits d'administrateur).

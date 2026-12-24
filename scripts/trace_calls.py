@@ -106,7 +106,7 @@ def _measures(last: object, wall_s: float, timeout_s: float) -> dict:
 
 def replay(message: str) -> dict:
     """Routeur, contrôles du code puis planificateur, comme l'évaluation ; renvoie l'issue."""
-    from app.agents.grounding import plan_grounding_error
+    from app.agents.grounding import clean_task_filters, plan_grounding_error
     from app.agents.planner import plan_attempts
     from app.agents.router import check_intent, detect_intent, needs_clarification
     from app.db.session import session_scope
@@ -119,8 +119,9 @@ def replay(message: str) -> dict:
         if needs_clarification(intent) or intent.intent.value == "autre":
             return {"intent": intent.intent.value, "missing": intent.missing_fields, "tools": None}
         with session_scope() as db:
-            attempts = plan_attempts(intent, message, [], check=lambda plan:
-                                     plan_grounding_error(plan, message, db))
+            attempts = plan_attempts(
+                intent, message, [], check=lambda plan: plan_grounding_error(plan, message, db),
+                clean=lambda plan: clean_task_filters(plan, message, db))
     except (LLMOutputError, LLMUnavailableError) as exc:
         return {"error": f"{type(exc).__name__} : {exc}"[:300]}
     last = attempts[-1]

@@ -111,6 +111,9 @@ n'est accepté que si l'utilisateur l'a écrit ou s'il existe dans la base. La c
 casse, les accents et la ponctuation. Le même contrôle s'applique aux arguments du plan. Chaque
 rejet est inscrit au journal. Pourquoi : un petit modèle local « complète » volontiers ce qui lui
 manque ; ce module est le filet qui l'empêche d'agir sur une donnée qu'il a imaginée.
+Cas à part, le filtre de statut d'une liste de tâches (`clean_task_filters`) : s'il ne figure ni dans
+la demande ni parmi les statuts des tâches de la base, il est retiré de l'étape au lieu de faire
+refuser le plan. Lister sans ce filtre ne risque rien, et c'est ce que l'utilisateur a demandé.
 
 ### `app/agents/clarifier.py`
 Pose **une** question à la fois sur ce qui manque, puis met la demande en pause jusqu'à la réponse.
@@ -134,6 +137,9 @@ ne peut pas contenir un envoi d'email), combien d'étapes au maximum par intenti
 au même outil. Une étape non permise est retirée et le reste continue ; la demande n'est refusée que
 si le plan devient vide ou si une étape restante dépendait de l'étape retirée. Pourquoi : c'est la
 barrière contre un plan « bavard » ou détourné par une instruction cachée dans le message.
+Une étape strictement répétée (même outil, mêmes arguments) fait d'abord refuser le plan, pour que le
+modèle le corrige. S'il la répète encore à la replanification, `drop_repeats` la retire : la première
+occurrence s'exécute une seule fois, et le retrait est inscrit au journal avec sa raison.
 
 ### `app/agents/risk_gate.py`
 Fixe le niveau de risque de chaque étape en **écrasant** celui que le modèle a pu écrire : le risque

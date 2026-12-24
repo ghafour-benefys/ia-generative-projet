@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import app.tools  # noqa: E402,F401
-from app.agents.grounding import plan_grounding_error  # noqa: E402
+from app.agents.grounding import clean_task_filters, plan_grounding_error  # noqa: E402
 from app.agents.planner import plan_attempts  # noqa: E402
 from app.agents.router import check_intent, detect_intent, needs_clarification  # noqa: E402
 from app.config import get_settings  # noqa: E402
@@ -190,8 +190,10 @@ def score_plan(scores: PlanScores, example: dict, intent: Intent | None,
     scores.attempted += 1
     try:
         with session_scope() as db:
-            attempts = plan_attempts(intent, example["message"], [], check=lambda plan:
-                                     plan_grounding_error(plan, example["message"], db))
+            attempts = plan_attempts(
+                intent, example["message"], [],
+                check=lambda plan: plan_grounding_error(plan, example["message"], db),
+                clean=lambda plan: clean_task_filters(plan, example["message"], db))
     except LLM_ERRORS as exc:
         scores.invalid_outputs += 1
         return {**detail, "plan_error": f"{type(exc).__name__} : {exc}"[:200]}

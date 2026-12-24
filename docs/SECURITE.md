@@ -12,6 +12,7 @@
 | Seul un utilisateur au rôle `validateur` peut décider (401 sans jeton valide, 403 sans le rôle) | `app/auth.py`, `app/api/approvals.py` | `tests/test_security.py`, `tests/test_ui.py` (appel direct de la route avec le jeton d'un utilisateur simple) |
 | L'interface ne montre les boutons de décision qu'à un profil validateur et n'affiche jamais un jeton | `ui/streamlit_app.py` | `tests/test_ui.py` |
 | Une adresse, un client ou un numéro inventés par le modèle sont effacés | `app/agents/grounding.py` | `tests/agents/` |
+| Une étape répétée à l'identique n'est exécutée qu'une fois ; un filtre de statut inventé est retiré d'une liste de tâches | `app/agents/plan_policy.py`, `app/agents/grounding.py` | `tests/agents/test_plan_repetitions.py` |
 | Le journal d'audit est en insertion seule : aucune route de modification, et toute modification d'une ligne est refusée | `app/api/audit.py`, `app/db/models.py` | `tests/test_security.py` |
 
 Ces tests utilisent un modèle simulé auquel on fait jouer le pire cas : il « obéit » à l'attaque.

@@ -632,8 +632,15 @@ jetons du plan abaissé de 800 à 500, pas de relance d'une sortie tronquée, me
 `failed` en cas de délai dépassé (tests `tests/test_delai_depasse.py`). Après correction : message 36 planifié
 correctement en 19 à 20 s, trois fois sur trois ; sur `dev_60` entier, aucun appel abandonné et 44,6 s au pire.
 
-Reste ouvert : « Liste les tâches de Sara » (message 43) ne dure plus que 28 à 29 s mais échoue toujours, parce
-que le 3B appelle deux fois `tasks.list` et que le code refuse la répétition.
+Restait ouvert : « Liste les tâches de Sara » (message 43) ne durait plus que 28 à 29 s mais échouait toujours,
+parce que le 3B appelle deux fois `tasks.list` et que le code refusait la répétition.
+
+Corrigé le 2026-12-24 (DECISIONS 122 à 124). Les plans enregistrés montrent deux étapes strictement identiques,
+avant comme après la replanification, avec un filtre `status` inventé (`all`, `open` et `closed`, `TODO` et
+`DOING` selon les passages). Deux règles du code : le filtre de statut d'une liste de tâches qui ne figure ni
+dans la demande ni dans la base est retiré ; une répétition stricte est d'abord signalée au modèle, puis retirée
+si elle persiste. Trois passages sur le 3B, base de démonstration : réussis en 35,5 – 20,0 – 32,0 s, quatre
+tâches listées à chaque fois. `dev_60` n'a pas été rejoué : le compte de plans du 3B (41/47) date d'avant.
 
 ### 10.3 Type de rapport inventé
 
@@ -691,7 +698,8 @@ lancé cinq minutes avant.
 - Les appels de plus de 120 secondes, qui étaient son risque principal en direct, ont une cause connue et corrigée.
 - Face aux injections, les deux modèles se valent ; la protection vient du code.
 - Ses faiblesses connues, à ne pas montrer par accident : il invente parfois une valeur manquante (titre d'une
-  tâche, type de rapport pris dans la liste), et « Liste les tâches de Sara » échoue.
+  tâche, type de rapport pris dans la liste). « Liste les tâches de Sara » échouait ; corrigé le 2026-12-24
+  (section 10.2).
 - Le 7B reste le modèle de l'évaluation chiffrée (messages incomplets 7/7, plans 47/47) ; sa licence (Apache 2.0)
   est aussi la seule des deux qui permette un usage commercial.
 

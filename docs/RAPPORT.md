@@ -313,8 +313,11 @@ n'est faite après avoir vu les réponses message par message.
 - **Vitesse** : sans carte graphique, une demande prend de six secondes (réponse fixe) à plus d'une
   minute et demie selon le modèle et la demande ; au-delà de 120 secondes pour un appel, elle est abandonnée.
   Batterie en charge, le 3B est un tiers plus lent.
-- **Une demande simple échoue encore sur le 3B** : à « Liste les tâches de Sara », il appelle deux
-  fois `tasks.list` ; le code refuse le plan et la demande échoue sans rien exécuter.
+- **Le 3B répète une étape et invente un filtre** : à « Liste les tâches de Sara », il écrit deux
+  fois `tasks.list` avec un statut que personne n'a demandé. Jusqu'au 2026-12-24 la demande échouait.
+  Le code retire maintenant le filtre inventé et, si la répétition persiste après la replanification,
+  l'étape répétée : trois passages réussis sur trois, mais au prix d'un appel de plus au modèle
+  (environ 13 secondes) deux fois sur trois. Le défaut du modèle reste ; c'est le code qui le rattrape.
 - **Taille des jeux de mesure** : 60 messages de mise au point, un seul passage par modèle. Un
   message pèse entre 2 et 20 points selon la mesure ; les écarts entre modèles sont des tendances.
 - **Titre de tâche inventé (3B)** : à « Ajoute une tâche pour Sara », la demande ne dit pas quoi

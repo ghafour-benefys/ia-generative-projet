@@ -1,7 +1,11 @@
-"""Rejet des valeurs inventées par le LLM : adresse, identifiant, nom de client.
+"""Rejet des valeurs inventées par le LLM : adresse, identifiant, nom de client, filtre de statut.
 
 Une valeur est acceptée si elle figure dans ce que l'utilisateur a écrit ou si elle
 correspond à un contact de la base. Sinon elle est effacée et consignée au journal.
+
+Filtre de statut d'une liste de tâches (`tasks.list`) : accepté s'il figure dans la demande ou
+si une tâche de la base porte ce statut. Sinon le filtre est retiré de l'étape : la liste n'est
+pas restreinte par une valeur que personne n'a donnée.
 """
 from __future__ import annotations
 
@@ -12,13 +16,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.audit import log_event
-from app.db.models import Contact
-from app.schemas import Intent, Plan, compute_missing_fields
+from app.db.models import Contact, Task
+from app.schemas import Intent, Plan, Step, compute_missing_fields
 from app.tools.crm import query_value
 
 CHECKED_ENTITIES = ("recipient_email", "record_id", "customer")
 CHECKED_ARGS = {"to": "recipient_email", "record_id": "record_id", "customer": "customer"}
 CUSTOMER_QUERY_TOOL = "crm.search"
+TASK_LIST_TOOL = "tasks.list"
+STATUS_FILTER = "status"
 
 
 def fold(text: object) -> str:
@@ -130,3 +136,33 @@ def plan_grounding_error(plan: Plan, text: str, db: Session,
         problems.append(f"étape {step_id} : la valeur « {value} » de `{arg}` ne figure ni dans la "
                         "demande ni dans la base")
     return " ; ".join(problems) or None
+
+
+def status_is_grounded(value: object, text: str, db: Session) -> bool:
+    """Statut écrit par l'utilisateur, ou statut d'au moins une tâche de la base."""
+    if mentions(text, value):
+        return True
+    return db.scalar(select(Task.id).where(Task.status == str(value)).limit(1)) is not None
+
+
+def _invented_filter(step: Step, text: str, db: Session) -> bool:
+    """Vrai si l'étape liste des tâches avec un filtre de statut que rien ne justifie."""
+    value = step.args.get(STATUS_FILTER)
+    if step.tool != TASK_LIST_TOOL or value in (None, ""):
+        return False
+    return not status_is_grounded(value, text, db)
+
+
+def clean_task_filters(plan: Plan, text: str, db: Session,
+                       request_id: str | None = None) -> Plan:
+    """Retire d'une liste de tâches un filtre de statut inventé et journalise chaque retrait."""
+    steps = []
+    for step in plan.steps:
+        if _invented_filter(step, text, db):
+            log_event(db, request_id, "planner", "invented_value_rejected",
+                      {"field": STATUS_FILTER, "value": step.args[STATUS_FILTER],
+                       "source": "plan", "step_id": step.id})
+            args = {name: value for name, value in step.args.items() if name != STATUS_FILTER}
+            step = step.model_copy(update={"args": args})
+        steps.append(step)
+    return plan if steps == plan.steps else plan.model_copy(update={"steps": steps})

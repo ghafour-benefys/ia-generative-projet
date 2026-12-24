@@ -6,8 +6,9 @@ from typing import Callable, NamedTuple
 
 from pydantic import Field, ValidationError, create_model
 
-from app.agents.grounding import plan_grounding_error, user_text
-from app.agents.plan_policy import MAX_STEPS, enforce_policy, limits_error
+from app.agents.grounding import clean_task_filters, plan_grounding_error, user_text
+from app.agents.plan_policy import (MAX_STEPS, REPEATED, drop_reason, enforce_policy,
+                                    limits_error)
 from app.agents.workers import REF_RE
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
@@ -149,18 +150,22 @@ def validate_plan(plan: Plan) -> str | None:
 def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
                   logger: EventLogger | None = None,
                   check: Callable[[Plan], str | None] | None = None,
-                  on_date_fix: Callable[[dict], None] | None = None) -> list[Attempt]:
+                  on_date_fix: Callable[[dict], None] | None = None,
+                  clean: Callable[[Plan], Plan] | None = None) -> list[Attempt]:
     """Planifie, puis replanifie une fois si le plan est refusé ; renvoie chaque essai.
 
-    Dans l'ordre : retrait des étapes dont l'outil n'est pas permis pour l'intention, plan
-    restant bien formé, dates reprises de l'intention, plafonds de longueur et de répétition,
-    puis `check` (valeurs inventées). Le dernier essai est celui qui compte.
+    Dans l'ordre : `clean` (filtres inventés retirés), retrait des étapes dont l'outil n'est pas
+    permis pour l'intention, plan restant bien formé, dates reprises de l'intention, plafonds de
+    longueur et de répétition, puis `check` (valeurs inventées). Une répétition stricte est
+    signalée au modèle au premier essai et retirée par le code à la replanification.
+    Le dernier essai est celui qui compte.
     """
     attempts: list[Attempt] = []
     error = None
-    for _ in range(MAX_PLANNING_ATTEMPTS):
+    for number in range(MAX_PLANNING_ATTEMPTS):
         proposed = make_plan(intent, raw_message, history, error=error, logger=logger)
-        plan, dropped, error = enforce_policy(proposed, intent.intent)
+        proposed = clean(proposed) if clean else proposed
+        plan, dropped, error = enforce_policy(proposed, intent.intent, drop_repeated=number > 0)
         plan, corrections = impose_dates(plan, intent)
         for correction in corrections if on_date_fix else ():
             on_date_fix(correction)
@@ -175,22 +180,25 @@ def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
 def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
                     logger: EventLogger | None = None,
                     check: Callable[[Plan], str | None] | None = None,
-                    on_date_fix: Callable[[dict], None] | None = None) -> Attempt:
+                    on_date_fix: Callable[[dict], None] | None = None,
+                    clean: Callable[[Plan], Plan] | None = None) -> Attempt:
     """Renvoie le dernier essai ; s'il reste refusé, son anomalie devient le message d'échec."""
     last = plan_attempts(intent, raw_message, history, logger=logger, check=check,
-                         on_date_fix=on_date_fix)[-1]
+                         on_date_fix=on_date_fix, clean=clean)[-1]
     if last.error is None:
         return last
     return last._replace(error=f"Plan invalide après une replanification : {last.error}")
 
 
 def _log_dropped(request_id: str, intent: Intent, dropped: tuple[Step, ...]) -> None:
-    """Consigne au journal chaque étape retirée du plan retenu."""
+    """Consigne au journal chaque étape retirée du plan retenu, avec la raison du retrait."""
     with session_scope() as db:
         for step in dropped:
-            log_event(db, request_id, "planner", "plan_step_dropped",
-                      {"step_id": step.id, "tool": step.tool, "args": step.args,
-                       "reason": f"outil non permis pour une demande « {intent.intent.value} »"})
+            reason = drop_reason(step, intent.intent)
+            payload = {"step_id": step.id, "tool": step.tool, "args": step.args, "reason": reason}
+            if reason == REPEATED:
+                payload["repeated"] = True
+            log_event(db, request_id, "planner", "plan_step_dropped", payload)
 
 
 def _log_date_fix(request_id: str, correction: dict) -> None:
@@ -206,6 +214,13 @@ def _grounding_error(plan: Plan, state: AgentState) -> str | None:
                                     db, state["request_id"])
 
 
+def _clean_filters(plan: Plan, state: AgentState) -> Plan:
+    """Plan sans les filtres de liste que ni la demande ni la base ne justifient."""
+    with session_scope() as db:
+        return clean_task_filters(plan, user_text(state["raw_message"], state["history"]),
+                                  db, state["request_id"])
+
+
 def planner_node(state: AgentState) -> dict:
     """Nœud du graphe : remplit `plan`, ou `error` si aucun plan valide n'est obtenu."""
     request_id, intent = state["request_id"], state["intent"]
@@ -214,7 +229,8 @@ def planner_node(state: AgentState) -> dict:
             intent, state["raw_message"], state["history"],
             logger=llm_logger(request_id, "planner"),
             check=lambda plan: _grounding_error(plan, state),
-            on_date_fix=lambda correction: _log_date_fix(request_id, correction))
+            on_date_fix=lambda correction: _log_date_fix(request_id, correction),
+            clean=lambda plan: _clean_filters(plan, state))
     except (LLMOutputError, LLMUnavailableError) as exc:
         plan, error, dropped = Plan(steps=[], summary=""), f"Planification impossible : {exc}", ()
     _log_dropped(request_id, intent, dropped)

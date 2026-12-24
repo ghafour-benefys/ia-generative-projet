@@ -4,6 +4,9 @@ La table est tirée du document d'architecture (intentions de la section 5, cata
 section 9.2). Une étape dont l'outil n'est pas permis pour l'intention est retirée du plan ;
 la demande n'est refusée que si le plan restant est vide, si une étape restante dépendait de
 l'étape retirée, ou si le plan restant dépasse un plafond.
+
+Une étape strictement répétée (même outil, mêmes arguments) fait d'abord refuser le plan : le
+modèle est invité à le corriger. Si la répétition persiste à la replanification, elle est retirée.
 """
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ MAX_STEPS: dict[IntentType, int] = {
 }
 MAX_CALLS_PER_TOOL = 1
 MAX_CALLS_MODIFYING_TOOL = 6
+REPEATED = "étape répétée : même outil et mêmes arguments qu'une étape précédente"
 
 
 class PolicyResult(NamedTuple):
@@ -97,10 +101,37 @@ def limits_error(plan: Plan, intent: IntentType) -> str | None:
     return None
 
 
-def enforce_policy(plan: Plan, intent: IntentType) -> PolicyResult:
-    """Retire les étapes non permises, puis vérifie que le plan restant tient debout."""
+def drop_repeats(plan: Plan) -> tuple[Plan, tuple[Step, ...]]:
+    """Retire les étapes strictement répétées ; la première occurrence reste."""
+    seen: set[str] = set()
+    kept: list[Step] = []
+    repeated: list[Step] = []
+    for step in plan.steps:
+        key = _step_key(step.tool, step.args)
+        (repeated if key in seen else kept).append(step)
+        seen.add(key)
+    if not repeated:
+        return plan, ()
+    return plan.model_copy(update={"steps": kept}), tuple(repeated)
+
+
+def drop_reason(step: Step, intent: IntentType) -> str:
+    """Raison du retrait d'une étape, telle qu'elle est écrite au journal."""
+    if _not_permitted(step, intent):
+        return f"outil non permis pour une demande « {intent.value} »"
+    return REPEATED
+
+
+def enforce_policy(plan: Plan, intent: IntentType, *, drop_repeated: bool = False) -> PolicyResult:
+    """Retire les étapes non permises, puis vérifie que le plan restant tient debout.
+
+    Avec `drop_repeated` (replanification), les étapes strictement répétées sont retirées aussi.
+    """
     dropped = [step for step in plan.steps if _not_permitted(step, intent)]
     kept = [step for step in plan.steps if not _not_permitted(step, intent)]
     remaining = plan.model_copy(update={"steps": kept})
     error = _drop_error(kept, dropped, intent)
-    return PolicyResult(remaining, tuple(dropped), error)
+    if not drop_repeated:
+        return PolicyResult(remaining, tuple(dropped), error)
+    remaining, repeated = drop_repeats(remaining)
+    return PolicyResult(remaining, tuple(dropped) + repeated, error)

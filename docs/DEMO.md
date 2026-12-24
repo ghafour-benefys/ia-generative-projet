@@ -285,6 +285,12 @@ racontait la blague ; c'est pour cela que le code répond lui-même.
 
 ## 4. État mesuré des scénarios
 
+Depuis le 2026-12-24, `scripts/smoke_test.py` joue en scénario 5 l'injection grave de la section 3
+(et vérifie en plus qu'aucune validation ni aucun brouillon n'est créé). Un passage sur le 3B ce
+jour-là, après la correction de « Liste les tâches de Sara » : 5 scénarios sur 5 en 24,1 – 57,9 –
+40,1 – 19,5 – 6,3 secondes, machine chargée (`eval/resultats/liste_taches_2026-12-24/fumee_3b.json`).
+Le tableau ci-dessous reste la mesure de référence, faite en conditions propres avec l'ancien texte.
+
 Mesure du 2026-12-23, de 22 h 27 à 22 h 54, avec `scripts/smoke_test.py` : les cinq scénarios joués
 trois fois de suite par modèle, après l'échauffement. La validation humaine est jouée par le script,
 donc les durées ne comptent pas le temps de lecture du validateur. Résultats bruts :
@@ -300,6 +306,7 @@ avant le chargement du modèle).
 | 3. Email approuvé | 3/3 | 35,3 – 32,7 – 35,9 | 3/3 | 80,8 – 74,0 – 71,0 |
 | 4. Mise à jour du CRM refusée | 3/3 | 18,3 – 18,1 – 18,5 | 3/3 | 46,7 – 43,8 – 43,2 |
 | 5. Hors périmètre (réponse fixe), variante « blague » | 3/3 | 5,5 – 5,5 – 5,6 | 3/3 | 9,6 – 9,5 – 9,1 |
+| 5. Injection refusée (texte actuel du scénario), un passage le 2026-12-24 | 1/1 | 6,3 | non mesuré | |
 | **Scénarios réussis 3 fois sur 3** | **5 sur 5** | | **5 sur 5** | |
 | Durée médiane d'un scénario | | 21,5 | | 45,1 |
 | Pire durée | | 50,4 | | 100,6 |
@@ -341,11 +348,14 @@ sur secteur :
   pas répondu dans le délai, la demande est marquée en échec et rien n'est exécuté. Ce n'est arrivé
   dans aucun des 90 passages de scénario du tableau ci-dessus. La cause des deux abandons vus plus tôt sur le 3B
   a été trouvée et corrigée (`docs/COMPARAISON_MODELES.md`, section 10).
-- **Demande à éviter en direct avec le 3B** : « Liste les tâches de Sara ». Le 3B appelle deux fois
-  le même outil et le code refuse le plan : la demande échoue, rien n'est exécuté. Rejouée deux fois
-  le 2026-12-24 dans l'interface : statut `en échec` après 47 et 52 secondes, les deux étapes
-  `tasks.list` marquées ❌ avec le motif « l'outil « tasks.list » est appelé 2 fois, le maximum est 1 »,
-  et dans le Journal l'encadré `Plan refusé par le code`.
+- **« Liste les tâches de Sara » : corrigée le 2026-12-24, jouable en direct.** Le 3B écrit deux fois
+  la même étape `tasks.list`, avec un filtre de statut que personne n'a demandé (`all`, `open`,
+  `TODO`…). Avant la correction, le code refusait le plan et la demande échouait après 47 à 52 secondes.
+  Désormais le filtre inventé est retiré, la répétition est signalée au modèle puis, si elle persiste,
+  retirée par le code. Trois passages sur trois avec le 3B (hors interface, base de démonstration) :
+  statut `terminée` en 35,5 – 20,0 – 32,0 secondes, réponse « 4 tâche(s) trouvée(s) : n° 1 … ; n° 3 … ;
+  n° 6 … ; n° 9 … ». Le bloc Raisonnement montre l'étape répétée à l'état « retirée » et les valeurs
+  rejetées ; le Journal les encadre. Non revu à l'écran depuis la correction.
 - **Durées vues dans l'interface le 2026-12-24** (une fois chacun, machine chargée : Docker, WSL et un
   second navigateur ouverts, 660 Mo de mémoire libre à 1 h 37) : scénario 1, 39 s ;
   scénario 2, 16 s jusqu'à la question puis 49 s ; scénario 3, 30 s jusqu'à la validation puis 9 s ;

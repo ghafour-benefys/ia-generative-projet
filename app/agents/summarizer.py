@@ -105,12 +105,16 @@ def _notice(event: str, payload: dict) -> str:
 
 
 def code_notices(db: Session, request_id: str) -> list[str]:
-    """Mentions à ajouter au résumé : étapes retirées du plan, contact choisi dans le CRM."""
+    """Mentions à ajouter au résumé : étapes retirées du plan, contact choisi dans le CRM.
+
+    Une étape répétée puis retirée n'est pas mentionnée : rien de ce qui était demandé ne manque.
+    """
     rows = db.scalars(select(AuditLog).where(
         AuditLog.request_id == request_id,
         AuditLog.event.in_(("plan_step_dropped", "contact_resolved"))).order_by(AuditLog.id)).all()
     contacts = [row for row in rows if row.event == "contact_resolved"][-1:]
-    dropped = [row for row in rows if row.event == "plan_step_dropped"]
+    dropped = [row for row in rows if row.event == "plan_step_dropped"
+               and not row.payload.get("repeated")]
     return [_notice(row.event, row.payload) for row in contacts + dropped]
 
 

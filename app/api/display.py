@@ -266,7 +266,8 @@ def _rejected_value(event: str, payload: dict) -> str:
 def notice(event: str, payload: dict) -> dict:
     """Décision prise par le code sur ce que le modèle a proposé, en une phrase."""
     if event == "plan_step_dropped":
-        return {"kind": "etape_retiree", "text": (
+        kind = "etape_repetee" if payload.get("repeated") else "etape_retiree"
+        return {"kind": kind, "text": (
             f"Étape retirée par le code : {payload['tool']} — {payload.get('reason')}.")}
     if event in ("invented_value_rejected", "invalid_value_rejected"):
         return {"kind": "valeur_rejetee", "text": _rejected_value(event, payload)}
