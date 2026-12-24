@@ -20,6 +20,11 @@ Orion » (Sara, échéance 2026-11-26, termine) ; n° 6 « Planifier la démonst
 Avant la correction (relevé du même jour, `../interface_2026-12-24/`) : deux passages, deux échecs
 en 47 et 52 s, « l'outil « tasks.list » est appelé 2 fois, le maximum est 1 ».
 
+## À l'écran
+
+`ecran_liste_sara.txt` : la même demande jouée une fois dans l'interface (Chrome sans fenêtre piloté
+par script), 39 s. Réponse, bloc « Raisonnement de l'agent » déplié, page Journal.
+
 ## Test de fumée
 
 `fumee_3b.json` : les cinq scénarios, un passage, 5 réussis sur 5 (24,1 – 57,9 – 40,1 – 19,5 – 6,3 s).

@@ -354,8 +354,11 @@ sur secteur :
   Désormais le filtre inventé est retiré, la répétition est signalée au modèle puis, si elle persiste,
   retirée par le code. Trois passages sur trois avec le 3B (hors interface, base de démonstration) :
   statut `terminée` en 35,5 – 20,0 – 32,0 secondes, réponse « 4 tâche(s) trouvée(s) : n° 1 … ; n° 3 … ;
-  n° 6 … ; n° 9 … ». Le bloc Raisonnement montre l'étape répétée à l'état « retirée » et les valeurs
-  rejetées ; le Journal les encadre. Non revu à l'écran depuis la correction.
+  n° 6 … ; n° 9 … ». Revu une fois dans l'interface après la correction (39 secondes) : même réponse ;
+  le bloc Raisonnement montre l'étape 1 « faite », la seconde « retirée » avec la raison « étape
+  répétée : même outil et mêmes arguments qu'une étape précédente », et les valeurs rejetées
+  (`TODO`, `DOING`, `all`) ; le Journal compte cinq événements de sécurité. Relevé :
+  `eval/resultats/liste_taches_2026-12-24/ecran_liste_sara.txt`.
 - **Durées vues dans l'interface le 2026-12-24** (une fois chacun, machine chargée : Docker, WSL et un
   second navigateur ouverts, 660 Mo de mémoire libre à 1 h 37) : scénario 1, 39 s ;
   scénario 2, 16 s jusqu'à la question puis 49 s ; scénario 3, 30 s jusqu'à la validation puis 9 s ;

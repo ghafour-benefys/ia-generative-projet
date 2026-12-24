@@ -1,0 +1,140 @@
+
+
+################ liste_sara : Liste les tâches de Sara
+
+--- Après envoi — étapes vues : ['Analyse de la demande', 'Préparation du plan'] — 39.0 s
+Liste les tâches de Sara
+
+smart_toy
+
+4 tâche(s) trouvée(s) : n° 1 « Préparer le devis de renouvellement Atlas » (Sara, échéance 2026-11-21, termine) ; n° 3 « Mettre à jour la fiche du client Orion » (Sara, échéance 2026-11-26, termine) ; n° 6 « Planifier la démonstration produit pour Vega » (Sara, échéance 2026-12-27, a_faire) ; n° 9 « Rappeler Atlas au sujet de la formation » (Sara, échéance 2026-12-31, a_faire).
+
+keyboard_arrow_right
+
+Raisonnement de l'agent
+
+--- Bloc « Raisonnement de l'agent » déplié
+Liste les tâches de Sara
+
+smart_toy
+
+4 tâche(s) trouvée(s) : n° 1 « Préparer le devis de renouvellement Atlas » (Sara, échéance 2026-11-21, termine) ; n° 3 « Mettre à jour la fiche du client Orion » (Sara, échéance 2026-11-26, termine) ; n° 6 « Planifier la démonstration produit pour Vega » (Sara, échéance 2026-12-27, a_faire) ; n° 9 « Rappeler Atlas au sujet de la formation » (Sara, échéance 2026-12-31, a_faire).
+
+keyboard_arrow_down
+
+Raisonnement de l'agent
+
+Demande c057bd88-d699-4f0a-a916-459dd2b54f26 — statut : terminée
+
+Intention détectée : rechercher — confiance 90%
+
+Informations extraites
+
+assignee : Sara
+
+Plan : Liste les tâches assignées à Sara.
+
+1. ✔️ Lister les tâches de Sara — outil tasks.list — risque faible — faite
+
+{...}
+
+— 🚫 Lister les tâches de Sara — outil tasks.list — retirée
+↳ étape répétée : même outil et mêmes arguments qu'une étape précédente
+
+Décisions prises par le code
+
+🛡️ Valeur rejetée par le code : status = « TODO », absente de la demande et de la base (étape 1 du plan).
+🛡️ Valeur rejetée par le code : status = « DOING », absente de la demande et de la base (étape 2 du plan).
+🛡️ Valeur rejetée par le code : status = « all », absente de la demande et de la base (étape 1 du plan).
+🛡️ Valeur rejetée par le code : status = « all », absente de la demande et de la base (étape 2 du plan).
+🛡️ Étape retirée par le code : tasks.list — étape répétée : même outil et mêmes arguments qu'une étape précédente.
+
+--- Page Journal
+Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont simulés : aucun email ne quitte cette machine.
+
+Journal
+
+Identifiant de la demande
+
+Durée moyenne des appels au LLM
+
+11566 ms
+
+Événements de sécurité
+
+5
+
+Appels au modèle
+
+3
+
+Durée cumulée
+
+34,7 s
+
+🛡️
+
+13:11:49 — Valeur rejetée (Planificateur) : Valeur rejetée par le code : status = « TODO », absente de la demande et de la base (étape 1 du plan).
+
+🛡️
+
+13:11:49 — Valeur rejetée (Planificateur) : Valeur rejetée par le code : status = « DOING », absente de la demande et de la base (étape 2 du plan).
+
+🛡️
+
+13:12:03 — Valeur rejetée (Planificateur) : Valeur rejetée par le code : status = « all », absente de la demande et de la base (étape 1 du plan).
+
+🛡️
+
+13:12:03 — Valeur rejetée (Planificateur) : Valeur rejetée par le code : status = « all », absente de la demande et de la base (étape 2 du plan).
+
+🛡️
+
+13:12:03 — Étape retirée du plan (Planificateur) : Étape retirée par le code : tasks.list — étape répétée : même outil et mêmes arguments qu'une étape précédente.
+
+Contenu brut de chaque événement
+
+keyboard_arrow_right
+
+13:11:35 — Routeur — Appel au modèle — 8,2 s
+
+keyboard_arrow_right
+
+13:11:49 — Planificateur — Appel au modèle — 13,7 s
+
+keyboard_arrow_right
+
+13:11:49 — Planificateur — 🛡️ Valeur rejetée
+
+keyboard_arrow_right
+
+13:11:49 — Planificateur — 🛡️ Valeur rejetée
+
+keyboard_arrow_right
+
+13:12:03 — Planificateur — Appel au modèle — 12,8 s
+
+keyboard_arrow_right
+
+13:12:03 — Planificateur — 🛡️ Valeur rejetée
+
+keyboard_arrow_right
+
+13:12:03 — Planificateur — 🛡️ Valeur rejetée
+
+keyboard_arrow_right
+
+13:12:03 — Planificateur — 🛡️ Étape retirée du plan
+
+keyboard_arrow_right
+
+13:12:03 — Planificateur — Plan créé
+
+keyboard_arrow_right
+
+13:12:03 — Outil tasks.list — Outil exécuté — 4 ms
+
+keyboard_arrow_right
+
+13:12:03 — Synthèse — Réponse envoyée
+[liste_sara : 13:11:15 → 13:12:12]

@@ -207,7 +207,8 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
   `drop_repeats`). Plafonds par outil inchangés, aucun prompt modifié, aucun test existant modifié.
 - **Vérifié avec le 3B** : trois passages sur trois, quatre tâches listées, 35,5 – 20,0 – 32,0 s
   (avant : échec en 47 à 52 s). Test de fumée : 5 sur 5, scénario 5 = injection grave (6,3 s).
-- Non fait : revue à l'écran après la correction ; `dev_60` non rejoué (plans du 3B : 41/47, chiffre d'avant).
+- Revu une fois à l'écran après la correction (39 s, étape répétée affichée « retirée »).
+- Non fait : `dev_60` non rejoué (plans du 3B : 41/47, chiffre d'avant).
 - Vérification : `.venv\Scripts\python -m pytest` (512 tests, FakeLLM) ;
   `.venv\Scripts\python scripts\warm_up.py` puis, avec `LLM_BACKEND=ollama` et `LLM_MODEL=qwen2.5:3b`,
   `.venv\Scripts\python scripts\smoke_test.py`.
