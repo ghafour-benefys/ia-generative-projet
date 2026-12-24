@@ -9,7 +9,9 @@ import httpx
 import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
-VALIDATOR_TOKEN = os.environ.get("VALIDATOR_TOKEN", "")
+ROLE_VALIDATOR = "validateur"
+ROLES = ("utilisateur", ROLE_VALIDATOR)
+NO_PROFILE = {"user_id": "demo", "role": None, "token": ""}
 POLL_SECONDS = 2
 FINAL_STATUSES = {"done", "rejected", "failed"}
 STATUS_LABELS = {
@@ -54,6 +56,45 @@ def pending_count() -> int:
     return len(response.json())
 
 
+def load_profiles() -> list[dict]:
+    """Profils de démonstration lus dans `USER_TOKENS` (`identifiant:rôle:jeton,…`).
+
+    Le jeton reste dans ce dictionnaire : il n'est jamais affiché, seulement envoyé à l'API
+    dans l'en-tête `X-User-Token` au moment d'une décision.
+    """
+    entries = [[part.strip() for part in entry.split(":", 2)]
+               for entry in os.environ.get("USER_TOKENS", "").split(",")]
+    profiles = [{"user_id": entry[0], "role": entry[1], "token": entry[2]}
+                for entry in entries if len(entry) == 3 and all(entry) and entry[1] in ROLES]
+    return profiles or [NO_PROFILE]
+
+
+def profile_label(profile: dict) -> str:
+    """Libellé d'un profil : prénom et rôle, jamais le jeton."""
+    if profile["role"] is None:
+        return "Démo — sans jeton"
+    return f"{profile['user_id'].capitalize()} — profil {profile['role']}"
+
+
+def choose_profile() -> dict:
+    """Choix du profil dans la barre latérale ; seul son libellé est envoyé au navigateur."""
+    profiles = load_profiles()
+    index = st.sidebar.selectbox("Profil", range(len(profiles)), key="profile",
+                                 format_func=lambda i: profile_label(profiles[i]))
+    return profiles[index]
+
+
+def can_decide() -> bool:
+    """Vrai si le profil courant porte le rôle « validateur »."""
+    return st.session_state.current["role"] == ROLE_VALIDATOR
+
+
+def thread() -> list[dict]:
+    """Fil de discussion du profil courant : chaque profil a le sien."""
+    threads = st.session_state.setdefault("threads", {})
+    return threads.setdefault(st.session_state.current["user_id"], [])
+
+
 def new_exchange(request_id: str, message: str | None) -> dict:
     """Un échange du fil : une demande, ses questions et réponses, son dernier état connu."""
     turns = [{"role": "user", "content": message}] if message else []
@@ -63,22 +104,22 @@ def new_exchange(request_id: str, message: str | None) -> dict:
 
 def send_message(text: str) -> None:
     """Répond à la question en attente du dernier échange, sinon soumet une nouvelle demande."""
-    state = st.session_state
-    last = state.exchanges[-1] if state.exchanges else None
+    exchanges = thread()
+    last = exchanges[-1] if exchanges else None
     if last and last["awaiting_reply"]:
         if api("POST", f"/requests/{last['request_id']}/reply", json={"message": text}):
             last["turns"].append({"role": "user", "content": text})
             last["awaiting_reply"], last["sent_at"] = False, time.time()
         return
-    result = api("POST", "/requests", json={"message": text, "channel": "chat",
-                                            "user_id": state.user_id})
+    user_id = st.session_state.current["user_id"]
+    result = api("POST", "/requests", json={"message": text, "channel": "chat", "user_id": user_id})
     if result:
-        state.exchanges.append(new_exchange(result["request_id"], text))
+        exchanges.append(new_exchange(result["request_id"], text))
 
 
 def resume_exchange(request_id: str) -> None:
     """Ajoute au fil une demande existante, désignée par son identifiant."""
-    exchanges = st.session_state.exchanges
+    exchanges = thread()
     if request_id and request_id not in [exchange["request_id"] for exchange in exchanges]:
         exchanges.append(new_exchange(request_id, None))
 
@@ -206,63 +247,92 @@ def show_exchange(exchange: dict) -> bool:
 def page_assistant() -> None:
     """Page 1 : fil de discussion, progression, réponse et raisonnement de chaque demande."""
     st.header("Assistant")
-    state = st.session_state
-    state.setdefault("exchanges", [])
-    state.user_id = st.sidebar.text_input("Identifiant utilisateur", value=state.get("user_id", "demo"))
     resume_exchange(st.sidebar.text_input("Reprendre une demande (identifiant)", key="resume_id").strip())
-    awaiting = bool(state.exchanges) and state.exchanges[-1]["awaiting_reply"]
+    exchanges = thread()
+    awaiting = bool(exchanges) and exchanges[-1]["awaiting_reply"]
     prompt = st.chat_input("Votre réponse à la question" if awaiting else
                            "Votre demande (ex. « Crée une tâche pour Sara : relancer Atlas »)")
     if prompt:
         send_message(prompt)
-    active = [show_exchange(exchange) for exchange in state.exchanges]
-    if state.exchanges:
-        state.request_id = state.exchanges[-1]["request_id"]
+    active = [show_exchange(exchange) for exchange in exchanges]
+    if exchanges:
+        st.session_state.request_id = exchanges[-1]["request_id"]
     if any(active):
         time.sleep(POLL_SECONDS)
         st.rerun()
 
 
 def decide(approval_id: int, decision: str, edited_args: dict | None, comment: str) -> None:
-    """Envoie la décision du validateur."""
+    """Envoie la décision avec le jeton du profil courant ; l'API vérifie le rôle."""
     body = {"decision": decision, "edited_args": edited_args, "comment": comment or None}
-    headers = {"X-User-Token": st.session_state.get("validator_token", "")}
+    headers = {"X-User-Token": st.session_state.current["token"]}
     if api("POST", f"/approvals/{approval_id}/decision", json=body, headers=headers):
         st.rerun()
 
 
+def show_action(item: dict) -> None:
+    """Action en langage clair, demandeur et demande d'origine mot pour mot."""
+    if item.get("deletion"):
+        st.error(item["action"], icon="🗑️")
+    else:
+        st.subheader(item["action"])
+    st.caption(f"Demandée par **{item.get('requested_by') or 'inconnu'}** — outil `{item['tool']}` — "
+               f"étape {item['step_id']} — demande `{item['request_id']}`")
+    st.markdown("**Demande d'origine, mot pour mot**")
+    st.text(item["raw_message"] or "")
+
+
+def show_email(email: dict) -> None:
+    """Email concerné : destinataire, objet et corps complet."""
+    st.markdown(f"**À** : {email.get('to')}  \n**Objet** : {email.get('subject')}")
+    st.text(email.get("body", ""))
+
+
+def show_changes(item: dict) -> None:
+    """Modification ou suppression : champs modifiés, puis l'enregistrement avant et après."""
+    for change in item.get("changes") or []:
+        st.markdown(f"**{change['field']} : {change['before']} → {change['after']}**")
+    before, after = st.columns(2)
+    before.write("Avant")
+    before.json(item["before"] or {})
+    after.write("Après")
+    if item.get("deletion"):
+        after.warning("Enregistrement supprimé")
+    else:
+        after.json(item["after"] or {})
+
+
+def show_decision_form(item: dict) -> None:
+    """Arguments modifiables, commentaire et les trois décisions (profil validateur seulement)."""
+    key = f"approval_{item['id']}"
+    raw_args = st.text_area("Arguments (JSON modifiable)", key=f"{key}_args",
+                            value=json.dumps(item["args"], ensure_ascii=False, indent=2))
+    comment = st.text_input("Commentaire", key=f"{key}_comment")
+    approve, edit, reject = st.columns(3)
+    if approve.button("Approuver", key=f"{key}_approve", type="primary"):
+        decide(item["id"], "approve", None, comment)
+    if edit.button("Modifier et approuver", key=f"{key}_edit"):
+        try:
+            decide(item["id"], "edit", json.loads(raw_args), comment)
+        except json.JSONDecodeError as exc:
+            st.error(f"JSON invalide : {exc}")
+    if reject.button("Refuser", key=f"{key}_reject"):
+        decide(item["id"], "reject", None, comment)
+
+
 def show_approval(item: dict) -> None:
-    """Affiche une action en attente avec ses boutons de décision."""
+    """Affiche une action en attente ; les boutons de décision sont réservés au validateur."""
     with st.container(border=True):
-        if item.get("deletion"):
-            st.error(item["action"], icon="🗑️")
-        else:
-            st.subheader(item["action"])
-        st.write(f"Demande d'origine : « {item['raw_message']} »")
-        st.caption(f"Outil `{item['tool']}` — étape {item['step_id']} — demande `{item['request_id']}`")
+        show_action(item)
         if item["email"]:
-            st.write(f"**À** : {item['email'].get('to')}  \n**Objet** : {item['email'].get('subject')}")
-            st.text(item["email"].get("body", ""))
+            show_email(item["email"])
         if item["before"] or item["after"]:
-            before, after = st.columns(2)
-            before.write("Avant")
-            before.json(item["before"] or {})
-            after.write("Après")
-            after.json(item["after"] or {})
-        key = f"approval_{item['id']}"
-        raw_args = st.text_area("Arguments (JSON modifiable)", key=f"{key}_args",
-                                value=json.dumps(item["args"], ensure_ascii=False, indent=2))
-        comment = st.text_input("Commentaire", key=f"{key}_comment")
-        approve, edit, reject = st.columns(3)
-        if approve.button("Approuver", key=f"{key}_approve", type="primary"):
-            decide(item["id"], "approve", None, comment)
-        if edit.button("Modifier et approuver", key=f"{key}_edit"):
-            try:
-                decide(item["id"], "edit", json.loads(raw_args), comment)
-            except json.JSONDecodeError as exc:
-                st.error(f"JSON invalide : {exc}")
-        if reject.button("Refuser", key=f"{key}_reject"):
-            decide(item["id"], "reject", None, comment)
+            show_changes(item)
+        if can_decide():
+            show_decision_form(item)
+        else:
+            st.markdown("**Arguments**")
+            st.json(item["args"])
 
 
 def clear_focus() -> None:
@@ -284,8 +354,9 @@ def focused(items: list[dict]) -> list[dict]:
 def page_validations() -> None:
     """Page 2 : actions en attente, avec approuver, modifier, refuser."""
     st.header("Validations")
-    st.sidebar.text_input("Jeton du validateur", value=VALIDATOR_TOKEN, type="password",
-                          key="validator_token", help="Seul le rôle « validateur » peut décider.")
+    if not can_decide():
+        st.info(f"Profil « {profile_label(st.session_state.current)} » : lecture seule. Seul un "
+                "profil validateur peut approuver, modifier ou refuser.")
     items = api("GET", "/approvals", params={"status": "pending"})
     if items is None:
         return
@@ -327,6 +398,7 @@ def main() -> None:
     """Point d'entrée : navigation entre les trois pages."""
     st.set_page_config(page_title="Agent d'automatisation", page_icon="🤖", layout="wide")
     st.sidebar.title("Agent d'automatisation")
+    st.session_state.current = choose_profile()
     count = pending_count()
     labels = {name: (f"Validations ({count})" if name == "Validations" and count else name)
               for name in PAGES}

@@ -24,5 +24,4 @@ $env:API_URL = "http://localhost:8000"
 $env:PYTHONIOENCODING = "utf-8"
 
 Write-Host "Modele : $($env:LLM_MODEL) ($($env:LLM_BACKEND)) - base : $($env:DATABASE_URL)"
-if (-not $env:USER_TOKENS) { Write-Host "ATTENTION : USER_TOKENS absent de .env, personne ne pourra valider." }
-if (-not $env:VALIDATOR_TOKEN) { Write-Host "ATTENTION : VALIDATOR_TOKEN absent, le jeton sera a saisir dans la page Validations." }
+if (-not $env:USER_TOKENS) { Write-Host "ATTENTION : USER_TOKENS absent de .env, aucun profil : personne ne pourra valider." }

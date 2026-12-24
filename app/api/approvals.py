@@ -28,6 +28,9 @@ ACTIONS = {
     "tasks.delete": "SUPPRESSION de la tâche n° {task_id}",
 }
 RECORD_LABEL_FIELDS = ("name", "title", "company", "email", "assignee")
+FIELD_LABELS = {"status": "statut", "name": "nom", "email": "email", "company": "société",
+                "title": "titre", "assignee": "responsable", "due_date": "échéance",
+                "description": "description"}
 
 
 class DecisionIn(BaseModel):
@@ -89,6 +92,13 @@ def _action(approval: Approval, labels: dict, record: dict | None) -> str:
     return f"{action} : {', '.join(details)}"
 
 
+def changed_fields(before: dict | None, after: dict | None) -> list[dict]:
+    """Champs dont la valeur change : libellé, valeur avant, valeur après."""
+    before = before or {}
+    return [{"field": FIELD_LABELS.get(name, name), "before": before.get(name), "after": value}
+            for name, value in (after or {}).items() if before.get(name) != value]
+
+
 def describe(db: Session, approval: Approval) -> dict:
     """Ce que voit le validateur (section 10.2)."""
     request = db.get(Request, approval.request_id)
@@ -102,9 +112,11 @@ def describe(db: Session, approval: Approval) -> dict:
         "action": _action(approval, labels, record),
         "deletion": approval.tool.endswith(".delete"),
         "raw_message": request.raw_message if request else None,
+        "requested_by": request.user_id if request else None,
         "email": email or None,
         "before": record,
         "after": approval.args.get("fields"),
+        "changes": changed_fields(record, approval.args.get("fields")),
         "decided_by": approval.decided_by, "comment": approval.comment,
         "created_at": approval.created_at.isoformat(),
         "decided_at": approval.decided_at.isoformat() if approval.decided_at else None,

@@ -1,4 +1,5 @@
 """L'interface Streamlit se lance sans erreur, sur ses trois pages."""
+import json
 from pathlib import Path
 
 import httpx
@@ -189,3 +190,168 @@ def test_assistant_indicateur_de_progression_pendant_le_traitement(api_client, s
 def test_bandeau_de_simulation_sur_chaque_page(api_client, page):
     at = _run(page)
     assert any("simulés" in c.value for c in at.caption)
+
+
+# --- rôles : profils de démonstration ---------------------------------------------------------
+
+JETONS = ("jeton-validateur-test", "jeton-utilisateur-test")
+BOUTONS = {"Approuver", "Modifier et approuver", "Refuser"}
+
+
+def _profil(at, nom):
+    choix = at.sidebar.selectbox[0]
+    choix.set_value(next(i for i, label in enumerate(choix.options) if label.startswith(nom))).run()
+
+
+def _tout_le_texte(at):
+    """Tout ce que la page peut montrer : textes, champs de saisie, listes de choix."""
+    textes = [e.value for kind in ("markdown", "caption", "text", "info", "warning", "error",
+                                   "subheader", "text_input", "text_area", "code")
+              for e in getattr(at, kind)]
+    options = [o for kind in ("selectbox", "radio") for e in getattr(at, kind) for o in e.options]
+    return "\n".join(str(t) for t in textes + options)
+
+
+def test_profils_lus_dans_user_tokens_sans_champ_de_jeton(api_client):
+    at = _run()
+    assert at.sidebar.selectbox[0].label == "Profil"
+    assert at.sidebar.selectbox[0].options == ["Chef — profil validateur", "Sara — profil utilisateur"]
+    assert not [t for t in at.sidebar.text_input if "dentifiant utilisateur" in t.label]
+    at = _run("Validations")
+    assert not [t for t in at.text_input if "eton" in t.label]
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_aucun_jeton_a_l_ecran(api_client, page):
+    api_client.post("/requests", json={"message": ENVOI})
+    for nom in ("Chef", "Sara"):
+        at = _run(page)
+        _profil(at, nom)
+        assert not at.exception
+        assert not [jeton for jeton in JETONS if jeton in _tout_le_texte(at)]
+
+
+def test_demande_envoyee_au_nom_du_profil_choisi(api_client, sans_relance):
+    at = _run()
+    _profil(at, "Sara")
+    at.chat_input[0].set_value("Crée une tâche : appeler Atlas").run()
+    assert not at.exception and not at.error
+    request_id = at.session_state.request_id
+    assert api_client.get(f"/requests/{request_id}").json()["user_id"] == "sara"
+
+
+def test_chaque_profil_a_son_fil_de_discussion(api_client, sans_relance):
+    at = _run()
+    _profil(at, "Sara")
+    at.chat_input[0].set_value("Crée une tâche : appeler Atlas").run()
+    assert len(at.chat_message) == 2
+    _profil(at, "Chef")
+    assert len(at.chat_message) == 0
+    _profil(at, "Sara")
+    assert len(at.chat_message) == 2
+
+
+def test_utilisateur_simple_voit_les_validations_en_lecture_seule(api_client):
+    api_client.post("/requests", json={"message": ENVOI, "user_id": "sara"})
+    at = _run("Validations")
+    _profil(at, "Sara")
+    assert not at.exception and at.metric[0].value == "1"
+    assert at.subheader[0].value == "Envoyer un email à karim.haddad@exemple.com"
+    assert not BOUTONS & {b.label for b in at.button}
+    assert not at.text_area
+    assert any("lecture seule" in i.value for i in at.info)
+    assert api_client.get("/approvals").json()[0]["status"] == "pending"
+
+
+def test_validateur_decide_avec_son_propre_jeton(api_client):
+    api_client.post("/requests", json={"message": CONTACT, "user_id": "sara"})
+    at = _run("Validations")
+    _profil(at, "Chef")
+    assert BOUTONS <= {b.label for b in at.button}
+    next(b for b in at.button if b.label == "Refuser").click().run()
+    at.run()
+    assert not at.exception and not at.error
+    decided = api_client.get("/approvals", params={"status": "all"}).json()[0]
+    assert decided["status"] == "rejected" and decided["decided_by"] == "chef"
+
+
+def test_sans_user_tokens_personne_ne_peut_decider_depuis_l_interface(api_client, monkeypatch):
+    monkeypatch.setenv("USER_TOKENS", "")
+    api_client.post("/requests", json={"message": CONTACT})
+    at = _run("Validations")
+    assert not at.exception
+    assert at.sidebar.selectbox[0].options == ["Démo — sans jeton"]
+    assert not BOUTONS & {b.label for b in at.button}
+
+
+def test_route_de_decision_refusee_a_un_utilisateur_simple(api_client):
+    """Le contrôle réel est côté API : appel direct de la route avec le jeton d'un utilisateur."""
+    from app.db.models import Contact
+    from app.db.session import session_scope
+
+    api_client.post("/requests", json={"message": CONTACT, "user_id": "sara"})
+    approval_id = api_client.get("/approvals").json()[0]["id"]
+    for decision in ("approve", "edit", "reject"):
+        reponse = api_client.post(
+            f"/approvals/{approval_id}/decision", headers={"X-User-Token": JETONS[1]},
+            json={"decision": decision, "edited_args": {"record_type": "contact", "record_id": 3,
+                                                        "fields": {"status": "prospect"}}})
+        assert reponse.status_code == 403
+        assert reponse.json()["detail"] == "Le rôle « validateur » est requis pour décider"
+    assert api_client.get("/approvals").json()[0]["status"] == "pending"
+    with session_scope() as db:
+        assert db.get(Contact, 3).status == "actif"
+
+
+# --- page Validations -------------------------------------------------------------------------
+
+
+def test_menu_affiche_le_nombre_de_validations_en_attente(api_client):
+    assert _run().sidebar.radio[0].options == PAGES
+    api_client.post("/requests", json={"message": ENVOI})
+    api_client.post("/requests", json={"message": CONTACT})
+    assert _run().sidebar.radio[0].options == ["Assistant", "Validations (2)", "Journal"]
+
+
+def test_validation_d_un_email_montre_tout_avant_de_decider(api_client):
+    api_client.post("/requests", json={"message": ENVOI, "user_id": "sara"})
+    item = api_client.get("/approvals").json()[0]
+    at = _run("Validations")
+    textes = [t.value for t in at.text]
+    assert ENVOI in textes                                  # la demande d'origine, mot pour mot
+    assert item["email"]["body"] in textes                  # le corps complet
+    page = _tout_le_texte(at)
+    assert "karim.haddad@exemple.com" in page and item["email"]["subject"] in page
+    assert "Demandée par" in page and "sara" in page
+    assert json.loads(at.text_area[0].value) == item["args"]     # arguments exacts, modifiables
+    assert BOUTONS <= {b.label for b in at.button}
+    assert [t.label for t in at.text_input if t.label == "Commentaire"] == ["Commentaire"]
+
+
+def test_validation_d_une_modification_montre_avant_et_apres(api_client):
+    api_client.post("/requests", json={"message": CONTACT})
+    at = _run("Validations")
+    assert at.subheader[0].value == "Modifier l'enregistrement contact n° 3"
+    assert "statut : actif → inactif" in _tout_le_texte(at)
+    avant, apres = at.json[0].value, at.json[1].value
+    assert '"status":"actif"' in avant.replace(" ", "") and "Claire Dupont" in avant
+    assert '"status":"inactif"' in apres.replace(" ", "")
+
+
+def test_validation_d_une_suppression_porte_le_libelle_suppression(api_client):
+    from app.db.models import Approval
+    from app.db.requests import create_request, update_request
+    from app.db.session import session_scope
+    from app.tools.base import args_hash
+
+    args = {"record_type": "contact", "record_id": 3}
+    request_id = create_request("Supprime le contact 3", "chat", "sara")
+    update_request(request_id, status="awaiting_approval")
+    with session_scope() as db:
+        db.add(Approval(request_id=request_id, step_id=1, tool="crm.delete", args=args,
+                        args_hash=args_hash(args)))
+    at = _run("Validations")
+    assert not at.exception
+    assert at.error[0].value.startswith("SUPPRESSION de l'enregistrement contact n° 3")
+    assert "Claire Dupont" in at.error[0].value
+    assert "Supprime le contact 3" in [t.value for t in at.text]

@@ -48,7 +48,8 @@ services:
     command: streamlit run ui/streamlit_app.py --server.port 8501 --server.address 0.0.0.0
     environment:
       API_URL: http://api:8000
-      VALIDATOR_TOKEN: ${VALIDATOR_TOKEN:-}
+      # Profils de démonstration de l'interface (identifiant:rôle:jeton) ; jamais affichés.
+      USER_TOKENS: ${USER_TOKENS:-}
     depends_on: [api]
     ports: ["${UI_PORT:-8501}:8501"]
 

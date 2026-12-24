@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.router import needs_clarification
 from app.api.approvals import ACTIONS as SENSITIVE_ACTIONS
-from app.api.approvals import describe
+from app.api.approvals import changed_fields, describe
 from app.db.models import Approval, AuditLog, Request
 from app.graph import get_state_values
 
@@ -28,9 +28,6 @@ ACTIONS = {
     "reports.generate": "Générer le rapport « {report_type} » du {period_start} au {period_end}",
 }
 ASSIGNEE_WORDS = {"tasks.create": "pour", "tasks.list": "de"}
-FIELD_LABELS = {"status": "statut", "name": "nom", "email": "email", "company": "société",
-                "title": "titre", "assignee": "responsable", "due_date": "échéance",
-                "description": "description"}
 STATE_LABELS = {"pending": "en attente", "approved": "approuvée", "rejected": "refusée",
                 "done": "faite", "failed": "en échec"}
 STAGES = (("analyse", "Analyse de la demande"), ("plan", "Préparation du plan"),
@@ -70,8 +67,8 @@ def step_action(step: dict, steps: list[dict]) -> str:
 
 def _changes(before: dict, after: dict) -> str:
     """Champs modifiés, sous la forme « statut actif → inactif »."""
-    changed = [f"{FIELD_LABELS.get(name, name)} {before.get(name)} → {value}"
-               for name, value in after.items() if before.get(name) != value]
+    changed = [f"{change['field']} {change['before']} → {change['after']}"
+               for change in changed_fields(before, after)]
     return ", ".join(changed) or "aucune valeur modifiée"
 
 
