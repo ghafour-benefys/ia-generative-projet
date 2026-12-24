@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
 
 import httpx
 import streamlit as st
@@ -29,6 +30,9 @@ STAGE_ICONS = {"fait": "✔️", "en cours": "⏳", "à venir": "▫️"}
 DECISIONS = {"approved": "approuvée", "edited": "modifiée puis approuvée", "rejected": "refusée",
              "expired": "expirée"}
 REASONING = "Raisonnement de l'agent"
+SHIELD = "🛡️"
+SECURITY_BOXES = {"approbation": st.success, "refus": st.error, "valeur_rejetee": st.warning,
+                  "etape_retiree": st.warning}
 WAIT_HINT = "Le modèle tourne sur cette machine : comptez de quelques secondes à une minute."
 
 
@@ -367,6 +371,57 @@ def page_validations() -> None:
         show_approval(item)
 
 
+def local_time(ts: str) -> str:
+    """Heure locale d'un événement (le journal est horodaté en UTC)."""
+    return datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).astimezone().strftime("%H:%M:%S")
+
+
+def duration(ms: int | None) -> str:
+    """Durée lisible : millisecondes, ou secondes au-delà d'une seconde."""
+    if ms is None:
+        return "—"
+    return f"{ms} ms" if ms < 1000 else f"{ms / 1000:.1f} s".replace(".", ",")
+
+
+def event_title(event: dict) -> str:
+    """Libellé d'un événement ; un événement de sécurité porte un bouclier."""
+    return f"{SHIELD} {event['label']}" if event["security"] else event["label"]
+
+
+def show_journal_metrics(events: list[dict]) -> None:
+    """Chiffres de la demande : appels au modèle, événements de sécurité, durée totale."""
+    llm = [e["duration_ms"] for e in events if e["event"] in ("llm_call", "llm_retry")]
+    total = sum(e["duration_ms"] or 0 for e in events)
+    average, security, calls, spent = st.columns(4)
+    if llm:
+        average.metric("Durée moyenne des appels au LLM", f"{sum(llm) / len(llm):.0f} ms")
+    security.metric("Événements de sécurité", str(len([e for e in events if e["security"]])))
+    calls.metric("Appels au modèle", str(len(llm)))
+    spent.metric("Durée cumulée", duration(total))
+
+
+def show_security_events(events: list[dict]) -> None:
+    """Événements de sécurité, mis en évidence : approbation, refus, valeur rejetée, étape retirée."""
+    for event in (e for e in events if e["security"]):
+        line = (f"{local_time(event['ts'])} — **{event['label']}** ({event['actor_label']}) : "
+                f"{event['summary']}")
+        SECURITY_BOXES[event["security"]](line, icon=SHIELD)
+
+
+def show_timeline(events: list[dict]) -> None:
+    """Chronologie : heure, acteur, événement, détail, durée ; puis le contenu brut de chacun."""
+    st.dataframe([{"heure": local_time(e["ts"]), "acteur": e["actor_label"],
+                   "événement": event_title(e), "détail": e["summary"],
+                   "durée": duration(e["duration_ms"])} for e in events],
+                 width="stretch", hide_index=True)
+    st.caption("Contenu brut de chaque événement")
+    for event in events:
+        title = (f"{local_time(event['ts'])} — {event['actor_label']} — {event_title(event)} — "
+                 f"{duration(event['duration_ms'])}")
+        with st.expander(title):
+            st.json(event["payload"] or {})
+
+
 def page_journal() -> None:
     """Page 3 : chronologie d'une demande à partir du journal d'audit."""
     st.header("Journal")
@@ -381,14 +436,9 @@ def page_journal() -> None:
     if not events:
         st.warning("Aucun événement pour cette demande.")
         return
-    llm_durations = [e["duration_ms"] for e in events if e["event"] in ("llm_call", "llm_retry")]
-    if llm_durations:
-        st.metric("Durée moyenne des appels au LLM", f"{sum(llm_durations) / len(llm_durations):.0f} ms")
-    st.dataframe([{"heure": e["ts"], "acteur": e["actor"], "événement": e["event"],
-                   "durée (ms)": e["duration_ms"]} for e in events], width="stretch")
-    for event in events:
-        with st.expander(f"{event['ts']} — {event['actor']} — {event['event']}"):
-            st.json(event["payload"] or {})
+    show_journal_metrics(events)
+    show_security_events(events)
+    show_timeline(events)
 
 
 PAGES = {"Assistant": page_assistant, "Validations": page_validations, "Journal": page_journal}

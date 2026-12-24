@@ -355,3 +355,38 @@ def test_validation_d_une_suppression_porte_le_libelle_suppression(api_client):
     assert at.error[0].value.startswith("SUPPRESSION de l'enregistrement contact n° 3")
     assert "Claire Dupont" in at.error[0].value
     assert "Supprime le contact 3" in [t.value for t in at.text]
+
+
+# --- page Journal -----------------------------------------------------------------------------
+
+
+def _journal(api_client, decision):
+    request_id = api_client.post("/requests", json={"message": CONTACT}).json()["request_id"]
+    _decider(api_client, decision)
+    at = _run("Journal")
+    at.text_input[0].set_value(request_id).run()
+    assert not at.exception
+    return at, api_client.get("/audit", params={"request_id": request_id}).json()
+
+
+def test_journal_chronologie_heure_acteur_evenement_duree(api_client):
+    at, events = _journal(api_client, "approve")
+    table = at.dataframe[0].value
+    assert list(table.columns) == ["heure", "acteur", "événement", "détail", "durée"]
+    assert len(table) == len(events) == len(at.expander)
+    assert all(len(heure) == 8 and heure[2] == ":" for heure in table["heure"])
+    assert "Routeur" in set(table["acteur"]) and "Validateur chef" in set(table["acteur"])
+    assert "Appel au modèle" in set(table["événement"])
+
+
+def test_journal_met_en_evidence_une_approbation(api_client):
+    at, _ = _journal(api_client, "approve")
+    assert any("Approbation" in s.value for s in at.success)
+    assert any(e.startswith("🛡️") and "Approbation" in e for e in at.dataframe[0].value["événement"])
+    assert at.metric[1].label == "Événements de sécurité" and at.metric[1].value == "1"
+
+
+def test_journal_met_en_evidence_un_refus(api_client):
+    at, _ = _journal(api_client, "reject")
+    assert any("Refus" in e.value for e in at.error)
+    assert any("🛡️" in e.label and "Refus" in e.label for e in at.expander)
