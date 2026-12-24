@@ -3,3 +3,7 @@
 [browser]
 gatherUsageStats = false
 serverAddress = "localhost"
+
+# Présentation : pas de bouton « Deploy » ni de menu Streamlit pendant la démonstration.
+[client]
+toolbarMode = "minimal"
