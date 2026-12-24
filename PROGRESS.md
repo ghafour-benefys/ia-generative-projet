@@ -213,12 +213,19 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
   `.venv\Scripts\python scripts\warm_up.py` puis, avec `LLM_BACKEND=ollama` et `LLM_MODEL=qwen2.5:3b`,
   `.venv\Scripts\python scripts\smoke_test.py`.
 
+## Vrai modèle dans Docker et première demande à froid (2026-12-24) : FAIT
+- `qwen2.5:3b` dans le conteneur `ollama`, avec PostgreSQL : six scénarios sur six à chaud, reprise vérifiée (B4 résolu).
+- L'API échauffe le modèle à son démarrage ; à froid, la demande passe de `failed` à `done` (504,5 s). DECISIONS 125.
+- Vérification complète par l'interface : six défauts relevés, non corrigés (section 10). Détail :
+  `docs/TEST_DOCKER_VRAI_MODELE.md`.
+- Vérification : `.venv\Scripts\python -m pytest` (526 tests, FakeLLM) ; `docker compose up -d --build`, puis `/health`.
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.
 - À faire par l'humain : retester l'interface (http://localhost:8502) ; relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe
   de la base) avant tout usage hors démonstration ; valider les annotations
-  de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; essai Docker avec un vrai modèle (BLOCKERS B4) ; répéter la
+  de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; répéter la
   démonstration mémoire dégagée et sur secteur.
 - Points ouverts, non corrigés :
   - **Choix du prompt du routeur** (actuel ou candidat 3) : à décider par l'humain, chiffres dans

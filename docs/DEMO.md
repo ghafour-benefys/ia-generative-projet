@@ -59,6 +59,10 @@ commande et ouvrir <http://localhost:8502>. Le 2026-12-24, sur le portable de d�
 .venv\Scripts\python scripts\warm_up.py
 ```
 
+L'API fait cet échauffement seule à son démarrage : si elle vient d'être lancée, attendre que
+<http://localhost:8000/health> (port 8010 avec Docker sur ce PC) affiche `"llm":"ok"` et non `"loading"`.
+La commande ci-dessus sert à le refaire sans relancer l'API.
+
 La commande charge le modèle de démonstration et lui fait lire une fois le prompt de chacun des six
 agents. Attendre la ligne `Modèle « qwen2.5:3b » prêt`. Sans elle, la première demande de chaque type
 est deux à trois fois plus lente. Le modèle reste ensuite en mémoire 30 minutes après le dernier appel.

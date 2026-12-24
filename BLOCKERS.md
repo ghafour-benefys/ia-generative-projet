@@ -35,7 +35,7 @@
   (la 3e avait été arrêtée à la demande de l'humain) s'est terminée en 28 minutes à 3–5 Mo/s. B2 est levé du même coup :
   Ollama 0.40.24 et `qwen2.5:7b` sont installés, premiers résultats dans `docs/RESULTATS_PHASE1.md`.
 
-## B4 — Vrai modèle dans le conteneur `ollama` : non essayé (OUVERT, 2026-12-22)
+## B4 — Vrai modèle dans le conteneur `ollama` (RÉSOLU le 2026-12-24)
 - Ce qui est vérifié : `docker compose config`, `build`, `up -d` (quatre services `Up`), `/health`, une demande
   soumise par l'API puis approuvée, lignes présentes dans PostgreSQL, reprise d'une demande en attente après
   redémarrage du conteneur `api`, conteneur `ollama` joint par l'API (`http://ollama:11434`, version 0.40.25, aucun
@@ -65,3 +65,10 @@
   `OLLAMA_PORT`) et relancer.
 - Si l'étape 7 répond `"llm":"unavailable"` : le modèle n'est pas encore téléchargé (étape 5) ou `LLM_MODEL` ne porte
   pas le même nom que dans `ollama list`.
+- Résolution (2026-12-24) : `qwen2.5:3b` tourne dans le conteneur `ollama` avec PostgreSQL ; six scénarios sur six
+  réussis par l'API, modèle chaud, et reprise après redémarrage de l'API vérifiée. Ports utilisés : API 8010,
+  interface 8601, Ollama 11435.
+  - Première demande à froid : échouait (chargement de 183 s pour un délai de 120 s par appel). Corrigé le même
+    jour : l'API échauffe le modèle à son démarrage (DECISIONS 125).
+  - Correction de l'étape 7 : `/health` répond `"llm":"ok"` même si le modèle n'est pas téléchargé.
+  - Détail : `docs/TEST_DOCKER_VRAI_MODELE.md`.

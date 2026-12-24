@@ -13,8 +13,9 @@ from app.api import approvals, audit, requests
 from app.channels import email_inbox, webhook
 from app.db.session import init_db, session_scope
 from app.graph import close_graphs, resume_request
-from app.llm import get_llm
+from app.llm import get_llm, is_warming_up
 from app.tools.base import REGISTRY, effective_risk
+from app.warmup import start_warmup
 
 
 def _resume_expired() -> None:
@@ -27,10 +28,11 @@ def _resume_expired() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Prépare la base et la relève IMAP au démarrage ; libère les ressources à l'arrêt."""
+    """Prépare la base, le modèle et la relève IMAP au démarrage ; libère les ressources à l'arrêt."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     init_db()
     _resume_expired()
+    start_warmup()
     stop_polling = email_inbox.start_polling()
     yield
     if stop_polling is not None:
@@ -64,7 +66,9 @@ def _db_status() -> str:
 
 
 def _llm_status() -> str:
-    """État du modèle (Ollama ou LLM simulé)."""
+    """État du modèle (Ollama ou LLM simulé) ; `loading` pendant l'échauffement."""
+    if is_warming_up():
+        return "loading"
     try:
         return "ok" if get_llm().is_available() else "unavailable"
     except Exception:  # noqa: BLE001 - configuration invalide comprise

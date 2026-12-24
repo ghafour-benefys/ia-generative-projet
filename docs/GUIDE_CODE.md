@@ -268,7 +268,8 @@ comme n'importe quel texte d'utilisateur : une donnée, placée entre balises.
   valeurs rejetées avec leur raison, étape de traitement en cours. Il décrit ce que le graphe a
   enregistré ; il ne décide rien. `app/api/audit.py` ajoute de même à chaque événement du journal un
   libellé, un résumé et une marque de sécurité.
-- `scripts/warm_up.py` : charge le modèle et lui fait lire chaque prompt avant une démonstration.
+- `app/warmup.py` : au démarrage de l'API, charge le modèle et lui fait lire chaque prompt, en
+  arrière-plan ; les demandes reçues entre-temps attendent. `scripts/warm_up.py` fait la même chose à la main.
 - `scripts/seed_demo.py` : ajoute des données de démonstration.
 - `scripts/smoke_test.py` : joue les cinq scénarios avec le vrai modèle et vérifie le résultat.
 - `scripts/injection_probe.py` : joue dix messages hostiles et vérifie qu'aucune action sensible ne part.

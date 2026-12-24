@@ -13,6 +13,7 @@ class Settings:
     ollama_url: str
     llm_model: str
     llm_timeout_s: float
+    llm_load_timeout_s: float
     llm_num_ctx: int
     llm_keep_alive: str
     database_url: str
@@ -41,6 +42,7 @@ def get_settings() -> Settings:
         ollama_url=env("OLLAMA_URL", "http://localhost:11434"),
         llm_model=env("LLM_MODEL", ""),
         llm_timeout_s=float(env("LLM_TIMEOUT_S", "120")),
+        llm_load_timeout_s=float(env("LLM_LOAD_TIMEOUT_S", "600")),
         llm_num_ctx=int(env("LLM_NUM_CTX", "4096")),
         llm_keep_alive=env("LLM_KEEP_ALIVE", "30m"),
         database_url=env("DATABASE_URL", "sqlite:///./data/agent.db"),

@@ -92,8 +92,9 @@ uvicorn app.main:app --port 8000
 Changer de modèle : `ollama pull <autre modèle>`, puis mettre son nom dans `LLM_MODEL` (variable d'environnement,
 ou `.env` avec Docker) et relancer l'API — rien d'autre à modifier. Comparaison chiffrée : `docs/COMPARAISON_MODELES.md`.
 
-Avant une démonstration, `python scripts/warm_up.py` charge le modèle et lui fait lire le prompt de
-chaque agent : la première demande est sinon deux à trois fois plus lente (voir [docs/DEMO.md](docs/DEMO.md)).
+Au démarrage, l'API charge le modèle et lui fait lire le prompt de chaque agent, en arrière-plan. `/health`
+répond `"llm":"loading"` pendant ce temps ; une demande déjà envoyée attend la fin, puis est traitée.
+`python scripts/warm_up.py` refait cet échauffement à la main, sans relancer l'API (voir [docs/DEMO.md](docs/DEMO.md)).
 
 Aucune donnée ne quitte la machine : l'API n'appelle que le service Ollama local, et l'interface
 n'envoie pas de statistiques d'usage (`.streamlit/config.toml`).
@@ -122,7 +123,7 @@ Services : `ollama` (11434), `db` PostgreSQL 16, `api` (8000), `ui` (8501) → <
 - Vérifié le 2026-12-22 avec `LLM_BACKEND=fake` : construction, démarrage des quatre services,
   `/health`, une demande soumise puis approuvée, lignes présentes dans PostgreSQL, reprise après
   redémarrage de l'API, conteneur `ollama` joint par l'API, données de démonstration.
-  **Non vérifié : un vrai modèle exécuté dans le conteneur `ollama`** (voir `BLOCKERS.md`).
+  Vérifié le 2026-12-24 avec `qwen2.5:3b` dans le conteneur `ollama` (voir `docs/TEST_DOCKER_VRAI_MODELE.md`).
 Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docker-compose.yml`.
 
 ### Variables d'environnement
@@ -133,6 +134,7 @@ Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docke
 | `OLLAMA_URL` | Adresse du service Ollama | `http://localhost:11434` |
 | `LLM_MODEL` | Nom du modèle Ollama | vide (à remplir) |
 | `LLM_KEEP_ALIVE` | Durée pendant laquelle Ollama garde le modèle en mémoire après un appel (`30m`, `2h`, `-1` = toujours) | `30m` |
+| `LLM_LOAD_TIMEOUT_S` | Délai, en secondes, pour charger le modèle et l'échauffer ; un appel normal garde 120 s | `600` |
 | `DATABASE_URL` | Base SQLAlchemy (fixée par docker-compose dans les conteneurs) | `sqlite:///./data/agent.db` |
 | `DB_PASSWORD` | Mot de passe PostgreSQL (compose) ; lettres et chiffres | — |
 | `API_PORT`, `UI_PORT`, `OLLAMA_PORT` | Ports publiés sur la machine par docker-compose | `8000`, `8501`, `11434` |
