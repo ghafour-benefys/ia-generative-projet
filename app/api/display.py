@@ -207,6 +207,13 @@ def step_detail(step: dict, steps: list[dict]) -> str | None:
     return None
 
 
+def step_reason(step: dict) -> str | None:
+    """Motif d'un refus ou d'un échec, seul ; rien pour une étape faite ou en attente."""
+    if step["status"] not in ("rejected", "failed"):
+        return None
+    return (step["result"] or {}).get("error", "motif inconnu")
+
+
 def _approvals(db: Session, request_id: str) -> dict[int, Approval]:
     """Dernière validation de chaque étape de la demande."""
     rows = db.scalars(select(Approval).where(Approval.request_id == request_id)
@@ -229,14 +236,15 @@ def _step_view(step: dict, steps: list[dict], approval: Approval | None) -> dict
                                                                         step["status"])
     return {"id": step["id"], "tool": step["tool"], "action": step_action(step, steps),
             "risk": step.get("risk"), "state": state, "detail": step_detail(step, steps),
-            "approval": _decision(approval)}
+            "reason": step_reason(step), "approval": _decision(approval)}
 
 
 def _dropped_view(payload: dict) -> dict:
     """Une étape proposée par le modèle puis retirée du plan par le code."""
     step = {"id": None, "tool": payload["tool"], "args": payload.get("args") or {}}
     return {"id": None, "tool": payload["tool"], "action": step_action(step, []), "risk": None,
-            "state": "retirée", "detail": payload.get("reason"), "approval": None}
+            "state": "retirée", "detail": payload.get("reason"), "reason": payload.get("reason"),
+            "approval": None}
 
 
 def _events(db: Session, request_id: str) -> list[AuditLog]:

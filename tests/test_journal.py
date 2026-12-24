@@ -71,3 +71,16 @@ def test_valeur_rejetee_et_etape_retiree_mises_en_evidence(client):
     assert [event["label"] for event in events] == ["Valeur rejetée", "Valeur rejetée",
                                                     "Étape retirée du plan"]
     assert "x@inconnu.com" in events[0]["summary"] and "outil non permis" in events[2]["summary"]
+
+
+def test_plan_refuse_par_le_code_mis_en_evidence(client):
+    request_id, _ = _journal(client)
+    erreur = "Plan invalide après une replanification : l'outil « tasks.list » est appelé 2 fois"
+    with session_scope() as db:
+        log_event(db, request_id, "planner", "plan_created",
+                  {"plan": {"steps": [], "summary": ""}, "error": erreur})
+    events = client.get("/audit", params={"request_id": request_id}).json()
+    refuse, accepte = events[-1], _by_event(events, "plan_created")
+    assert refuse["label"] == "Plan refusé par le code" and refuse["security"] == "plan_refuse"
+    assert refuse["summary"] == erreur
+    assert accepte["label"] == "Plan créé" and accepte["security"] is None

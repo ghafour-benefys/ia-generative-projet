@@ -390,3 +390,33 @@ def test_journal_met_en_evidence_un_refus(api_client):
     at, _ = _journal(api_client, "reject")
     assert any("Refus" in e.value for e in at.error)
     assert any("🛡️" in e.label and "Refus" in e.label for e in at.expander)
+
+
+# --- défauts relevés à l'écran pendant la relecture avec le vrai modèle -------------------------
+
+
+def test_assistant_champ_de_saisie_annonce_la_reponse_attendue(api_client):
+    at = _run()
+    assert at.chat_input[0].placeholder.startswith("Votre demande")
+    at.chat_input[0].set_value("Génère le rapport des ventes").run()
+    assert not at.exception and len(at.chat_message) == 2
+    assert at.chat_input[0].placeholder == "Votre réponse à la question"
+    at.chat_input[0].set_value("du 2026-11-01 au 2026-11-30").run()
+    assert at.chat_input[0].placeholder.startswith("Votre demande")
+    assert _bulles(at)[-1].startswith("Rapport n° 1 généré : ventes, du 2026-11-01 au 2026-11-30")
+
+
+def test_assistant_etape_refusee_qui_et_pourquoi_sans_repetition(api_client, sans_relance):
+    request_id = api_client.post("/requests", json={"message": CONTACT}).json()["request_id"]
+    _decider(api_client, "reject")
+    at = _run()
+    _reprendre(at, request_id)
+    ligne = next(m.value for m in at.markdown if "crm.update" in m.value)
+    assert "**refusée** (par chef)" in ligne and "↳ Refusé par le validateur" in ligne
+    assert ligne.count("rien n'a été modifié") == 0
+
+
+def test_journal_sans_duree_n_affiche_pas_de_tiret_final(api_client):
+    at, _ = _journal(api_client, "approve")
+    assert not [e.label for e in at.expander if e.label.endswith("— —")]
+    assert any(e.label.endswith(" ms") or e.label.endswith(" s") for e in at.expander)

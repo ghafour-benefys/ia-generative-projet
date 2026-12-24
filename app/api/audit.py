@@ -29,6 +29,7 @@ DECISIONS = {"approved": ("Approbation", "approbation"),
              "rejected": ("Refus", "refus"), "expired": ("Validation expirée", "refus")}
 SECURITY = {"invented_value_rejected": "valeur_rejetee", "invalid_value_rejected": "valeur_rejetee",
             "plan_step_dropped": "etape_retiree"}
+REFUSED_PLAN = ("Plan refusé par le code", "plan_refuse")
 MAX_ERROR = 160
 
 
@@ -81,6 +82,8 @@ def event_view(row: AuditLog) -> dict:
     label, security = EVENT_LABELS.get(row.event, row.event), SECURITY.get(row.event)
     if row.event == "approval_decided":
         label, security = DECISIONS.get(payload.get("decision"), (label, None))
+    if row.event == "plan_created" and payload.get("error"):
+        label, security = REFUSED_PLAN
     return {"id": row.id, "ts": row.ts.isoformat(), "actor": row.actor, "event": row.event,
             "payload": row.payload, "duration_ms": row.duration_ms, "label": label,
             "actor_label": actor_label(row.actor), "security": security,

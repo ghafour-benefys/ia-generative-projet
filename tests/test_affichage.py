@@ -180,3 +180,15 @@ def test_avancement_execution_puis_redaction(client):
 def test_pas_d_avancement_pendant_une_question_ou_une_validation(client):
     assert _display(client, _post(client, "Génère le rapport des ventes"))["progress"] is None
     assert _display(client, _post(client, ENVOI))["progress"] is None
+
+
+def test_etape_refusee_donne_le_motif_seul(client):
+    request_id = _post(client, CONTACT)
+    _decide(client, "reject", comment="pas maintenant")
+    step = _display(client, request_id)["steps"][0]
+    assert step["reason"] == "Refusé par le validateur : pas maintenant"
+
+
+def test_etape_faite_sans_motif(client):
+    step = _display(client, _post(client, "Crée une tâche : appeler Atlas"))["steps"][0]
+    assert step["reason"] is None

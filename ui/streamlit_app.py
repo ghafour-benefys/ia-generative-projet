@@ -9,7 +9,9 @@ from datetime import datetime, timezone
 import httpx
 import streamlit as st
 
-API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+# 127.0.0.1 et non « localhost » : sous Windows, « localhost » est d'abord essayé en IPv6, où l'API
+# n'écoute pas, et chaque appel perd environ deux secondes.
+API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000").rstrip("/")
 ROLE_VALIDATOR = "validateur"
 ROLES = ("utilisateur", ROLE_VALIDATOR)
 NO_PROFILE = {"user_id": "demo", "role": None, "token": ""}
@@ -27,12 +29,12 @@ RISKS = {"faible": ":green-background[risque faible]", "moyen": ":orange-backgro
 STATE_ICONS = {"en attente": "⏳", "en attente de validation": "✋", "approuvée": "✅",
                "faite": "✔️", "refusée": "⛔", "retirée": "🚫", "en échec": "❌"}
 STAGE_ICONS = {"fait": "✔️", "en cours": "⏳", "à venir": "▫️"}
-DECISIONS = {"approved": "approuvée", "edited": "modifiée puis approuvée", "rejected": "refusée",
-             "expired": "expirée"}
+DECISIONS = {"approved": "approuvée", "edited": "modifiée puis approuvée"}
 REASONING = "Raisonnement de l'agent"
 SHIELD = "🛡️"
 SECURITY_BOXES = {"approbation": st.success, "refus": st.error, "valeur_rejetee": st.warning,
-                  "etape_retiree": st.warning}
+                  "etape_retiree": st.warning, "plan_refuse": st.warning}
+REFUSALS = ("rejected", "expired")
 WAIT_HINT = "Le modèle tourne sur cette machine : comptez de quelques secondes à une minute."
 
 
@@ -189,16 +191,22 @@ def show_intent(intent: dict) -> None:
                                                                  for name in intent["missing_fields"]))
 
 
+def decided_by(approval: dict | None) -> str:
+    """Qui a décidé : « (approuvée par karim) » pour une étape faite, « (par karim) » pour un refus."""
+    if not approval:
+        return ""
+    if approval["status"] in REFUSALS:
+        return f" (par {approval['decided_by']})"
+    return f" ({DECISIONS.get(approval['status'], approval['status'])} par {approval['decided_by']})"
+
+
 def step_line(step: dict) -> str:
     """Une étape du plan : numéro, action, outil, risque en couleur, état, décision et raison."""
     number = f"**{step['id']}.**" if step["id"] is not None else "**—**"
     risk = f" — {RISKS[step['risk']]}" if step["risk"] in RISKS else ""
-    approval = step["approval"]
-    decided = (f" ({DECISIONS.get(approval['status'], approval['status'])} par "
-               f"{approval['decided_by']})") if approval else ""
-    reason = f"  \n↳ {step['detail']}" if step["detail"] and step["state"] != "faite" else ""
+    reason = f"  \n↳ {step['reason']}" if step["reason"] else ""
     return (f"{number} {STATE_ICONS.get(step['state'], '•')} {step['action']} — outil `{step['tool']}`"
-            f"{risk} — **{step['state']}**{decided}{reason}")
+            f"{risk} — **{step['state']}**{decided_by(step['approval'])}{reason}")
 
 
 def show_steps(detail: dict) -> None:
@@ -259,6 +267,8 @@ def page_assistant() -> None:
     if prompt:
         send_message(prompt)
     active = [show_exchange(exchange) for exchange in exchanges]
+    if (bool(exchanges) and exchanges[-1]["awaiting_reply"]) != awaiting:
+        st.rerun()  # une question vient d'arriver : le champ de saisie doit annoncer une réponse
     if exchanges:
         st.session_state.request_id = exchanges[-1]["request_id"]
     if any(active):
@@ -416,8 +426,9 @@ def show_timeline(events: list[dict]) -> None:
                  width="stretch", hide_index=True)
     st.caption("Contenu brut de chaque événement")
     for event in events:
-        title = (f"{local_time(event['ts'])} — {event['actor_label']} — {event_title(event)} — "
-                 f"{duration(event['duration_ms'])}")
+        title = f"{local_time(event['ts'])} — {event['actor_label']} — {event_title(event)}"
+        if event["duration_ms"] is not None:
+            title += f" — {duration(event['duration_ms'])}"
         with st.expander(title):
             st.json(event["payload"] or {})
 

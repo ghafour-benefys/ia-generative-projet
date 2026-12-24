@@ -20,7 +20,7 @@ foreach ($line in Get-Content $file -Encoding UTF8) {
 }
 if ($env:DEMO_MODEL) { $env:LLM_MODEL = $env:DEMO_MODEL }
 $env:DATABASE_URL = "sqlite:///./data/agent.db"
-$env:API_URL = "http://localhost:8000"
+$env:API_URL = "http://127.0.0.1:8000"
 $env:PYTHONIOENCODING = "utf-8"
 
 Write-Host "Modele : $($env:LLM_MODEL) ($($env:LLM_BACKEND)) - base : $($env:DATABASE_URL)"
