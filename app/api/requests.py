@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, Field
 
+from app.api.display import build_display
 from app.db.models import Request
 from app.db.requests import create_request, update_request
 from app.db.session import session_scope
@@ -52,13 +53,15 @@ def request_summary(row: Request) -> dict:
 
 
 def request_detail(row: Request) -> dict:
-    """État complet : intention, plan, résultats, statut."""
+    """État complet : intention, plan, résultats, statut, et le bloc `display` destiné à l'écran."""
     steps = (row.plan or {}).get("steps", [])
     results = [{"step_id": s["id"], "tool": s["tool"], "status": s["status"], "result": s["result"]}
                for s in steps if s["status"] != "pending"]
+    with session_scope() as db:
+        display = build_display(db, row)
     return {**request_summary(row), "channel": row.channel, "user_id": row.user_id,
             "raw_message": row.raw_message, "intent": row.intent, "plan": row.plan,
-            "results": results, "created_at": row.created_at.isoformat(),
+            "results": results, "display": display, "created_at": row.created_at.isoformat(),
             "updated_at": row.updated_at.isoformat()}
 
 

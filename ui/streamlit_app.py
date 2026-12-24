@@ -11,13 +11,23 @@ import streamlit as st
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 VALIDATOR_TOKEN = os.environ.get("VALIDATOR_TOKEN", "")
 POLL_SECONDS = 2
-ACTIVE_STATUSES = {"received", "planned", "running"}
-STEP_ICONS = {"pending": "⏳", "approved": "✅", "done": "✔️", "rejected": "⛔", "failed": "❌"}
+FINAL_STATUSES = {"done", "rejected", "failed"}
 STATUS_LABELS = {
     "received": "reçue", "clarifying": "question en attente", "planned": "planifiée",
     "awaiting_approval": "en attente de validation", "running": "en cours",
     "done": "terminée", "rejected": "refusée", "failed": "en échec",
 }
+SIMULATION = ("Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont "
+              "simulés : aucun email ne quitte cette machine.")
+RISKS = {"faible": ":green-background[risque faible]", "moyen": ":orange-background[risque moyen]",
+         "eleve": ":red-background[risque élevé]"}
+STATE_ICONS = {"en attente": "⏳", "en attente de validation": "✋", "approuvée": "✅",
+               "faite": "✔️", "refusée": "⛔", "retirée": "🚫", "en échec": "❌"}
+STAGE_ICONS = {"fait": "✔️", "en cours": "⏳", "à venir": "▫️"}
+DECISIONS = {"approved": "approuvée", "edited": "modifiée puis approuvée", "rejected": "refusée",
+             "expired": "expirée"}
+REASONING = "Raisonnement de l'agent"
+WAIT_HINT = "Le modèle tourne sur cette machine : comptez de quelques secondes à une minute."
 
 
 def api(method: str, path: str, **kwargs: object) -> object | None:
@@ -44,76 +54,171 @@ def pending_count() -> int:
     return len(response.json())
 
 
-def show_plan(detail: dict) -> None:
-    """Affiche l'intention détectée, le plan et l'avancement étape par étape."""
-    intent, plan = detail.get("intent"), detail.get("plan")
-    if intent:
-        st.caption(f"Intention : **{intent['intent']}** (confiance {intent['confidence']:.0%})")
-        entities = {k: v for k, v in intent["entities"].items() if v}
-        if entities:
-            st.json(entities, expanded=False)
-    if plan and plan["steps"]:
-        st.caption(f"Plan : {plan['summary']}")
-        for step in plan["steps"]:
-            icon = STEP_ICONS.get(step["status"], "•")
-            st.write(f"{icon} Étape {step['id']} — `{step['tool']}` — risque {step['risk']} — {step['status']}")
-            if step["result"]:
-                st.json(step["result"], expanded=False)
+def new_exchange(request_id: str, message: str | None) -> dict:
+    """Un échange du fil : une demande, ses questions et réponses, son dernier état connu."""
+    turns = [{"role": "user", "content": message}] if message else []
+    return {"request_id": request_id, "turns": turns, "awaiting_reply": False,
+            "sent_at": time.time() if message else None, "detail": None}
 
 
 def send_message(text: str) -> None:
-    """Soumet une nouvelle demande, ou répond à la question en attente."""
+    """Répond à la question en attente du dernier échange, sinon soumet une nouvelle demande."""
     state = st.session_state
-    state.messages.append({"role": "user", "content": text})
-    if state.get("awaiting_reply") and state.get("request_id"):
-        result = api("POST", f"/requests/{state.request_id}/reply", json={"message": text})
-    else:
-        result = api("POST", "/requests", json={"message": text, "channel": "chat",
-                                                "user_id": state.user_id})
+    last = state.exchanges[-1] if state.exchanges else None
+    if last and last["awaiting_reply"]:
+        if api("POST", f"/requests/{last['request_id']}/reply", json={"message": text}):
+            last["turns"].append({"role": "user", "content": text})
+            last["awaiting_reply"], last["sent_at"] = False, time.time()
+        return
+    result = api("POST", "/requests", json={"message": text, "channel": "chat",
+                                            "user_id": state.user_id})
     if result:
-        state.request_id, state.awaiting_reply, state.reported = result["request_id"], False, None
+        state.exchanges.append(new_exchange(result["request_id"], text))
 
 
-def report_progress(detail: dict) -> None:
-    """Ajoute au fil la question ou la réponse dès qu'elle est disponible."""
-    state = st.session_state
-    status = detail["status"]
-    text = None
-    if status == "clarifying" and detail["question"]:
-        text, state.awaiting_reply = detail["question"], True
-    elif status == "awaiting_approval":
-        text = "Une action sensible attend une validation humaine (page « Validations »)."
-    elif status in ("done", "rejected", "failed"):
-        text = detail["answer"] or f"Demande {STATUS_LABELS[status]}."
-    marker = (detail["request_id"], status, text)
-    if text and state.get("reported") != marker:
-        state.messages.append({"role": "assistant", "content": text})
-        state.reported = marker
+def resume_exchange(request_id: str) -> None:
+    """Ajoute au fil une demande existante, désignée par son identifiant."""
+    exchanges = st.session_state.exchanges
+    if request_id and request_id not in [exchange["request_id"] for exchange in exchanges]:
+        exchanges.append(new_exchange(request_id, None))
+
+
+def load_detail(exchange: dict) -> dict | None:
+    """État de la demande ; une demande terminée n'est plus relue."""
+    known = exchange["detail"]
+    if known is None or known["status"] not in FINAL_STATUSES:
+        exchange["detail"] = api("GET", f"/requests/{exchange['request_id']}") or known
+    return exchange["detail"]
+
+
+def note_turns(exchange: dict, detail: dict) -> None:
+    """Complète le fil : message d'origine d'une demande reprise, question posée par l'agent."""
+    if not exchange["turns"]:
+        exchange["turns"].append({"role": "user", "content": detail["raw_message"]})
+    if detail["status"] == "clarifying" and detail["question"] and not exchange["awaiting_reply"]:
+        exchange["turns"].append({"role": "assistant", "content": detail["question"]})
+        exchange["awaiting_reply"] = True
+
+
+def open_validations(request_id: str) -> None:
+    """Ouvre la page Validations sur les actions en attente de cette demande."""
+    st.session_state.page = "Validations"
+    st.session_state.focus_request = request_id
+
+
+def show_waiting(detail: dict) -> None:
+    """Action sensible en attente, décrite en clair, avec l'accès à la page Validations."""
+    request_id = detail["request_id"]
+    with st.chat_message("assistant"):
+        st.markdown("\n\n".join(item["text"] for item in detail["display"]["waiting"]))
+        st.button("Ouvrir la page Validations", key=f"open_{request_id}",
+                  on_click=open_validations, args=(request_id,))
+
+
+def show_progress(progress: dict, sent_at: float | None) -> None:
+    """Indicateur de progression : étape en cours, étapes faites, temps écoulé."""
+    elapsed = f" ({int(time.time() - sent_at)} s)" if sent_at else ""
+    with st.status(f"{progress['current']}…{elapsed}", state="running", expanded=True):
+        for stage in progress["stages"]:
+            st.markdown(f"{STAGE_ICONS[stage['state']]} {stage['label']}")
+        st.caption(WAIT_HINT)
+
+
+def show_answer(answer: str) -> None:
+    """Réponse finale ; plusieurs confirmations sont présentées en liste."""
+    lines = answer.split("\n")
+    text = lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines)
+    st.chat_message("assistant").markdown(text)
+
+
+def show_intent(intent: dict) -> None:
+    """Intention détectée, confiance, informations extraites et informations manquantes."""
+    st.markdown(f"**Intention détectée** : `{intent['intent']}` — confiance {intent['confidence']:.0%}")
+    entities = {name: value for name, value in intent["entities"].items() if value}
+    lines = [f"- `{name}` : {json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value}"
+             for name, value in entities.items()]
+    if lines:
+        st.markdown("**Informations extraites**\n" + "\n".join(lines))
+    if intent.get("missing_fields"):
+        st.markdown("**Informations manquantes** : " + ", ".join(f"`{name}`"
+                                                                 for name in intent["missing_fields"]))
+
+
+def step_line(step: dict) -> str:
+    """Une étape du plan : numéro, action, outil, risque en couleur, état, décision et raison."""
+    number = f"**{step['id']}.**" if step["id"] is not None else "**—**"
+    risk = f" — {RISKS[step['risk']]}" if step["risk"] in RISKS else ""
+    approval = step["approval"]
+    decided = (f" ({DECISIONS.get(approval['status'], approval['status'])} par "
+               f"{approval['decided_by']})") if approval else ""
+    reason = f"  \n↳ {step['detail']}" if step["detail"] and step["state"] != "faite" else ""
+    return (f"{number} {STATE_ICONS.get(step['state'], '•')} {step['action']} — outil `{step['tool']}`"
+            f"{risk} — **{step['state']}**{decided}{reason}")
+
+
+def show_steps(detail: dict) -> None:
+    """Plan : liste numérotée des étapes, avec le résultat brut de chaque outil."""
+    results = {step["id"]: step["result"] for step in (detail["plan"] or {}).get("steps", [])}
+    steps = detail["display"]["steps"]
+    if steps:
+        summary = (detail["plan"] or {}).get("summary")
+        st.markdown(f"**Plan** : {summary}" if summary else "**Plan**")
+    for step in steps:
+        st.markdown(step_line(step))
+        if results.get(step["id"]):
+            st.json(results[step["id"]], expanded=False)
+
+
+def show_reasoning(detail: dict) -> None:
+    """Bloc repliable : intention, informations extraites, plan, décisions prises par le code."""
+    display = detail["display"]
+    with st.expander(REASONING):
+        st.caption(f"Demande `{detail['request_id']}` — statut : "
+                   f"**{STATUS_LABELS.get(detail['status'], detail['status'])}**")
+        if display["intent"]:
+            show_intent(display["intent"])
+        show_steps(detail)
+        if display["notices"]:
+            st.markdown("**Décisions prises par le code**\n" + "\n".join(
+                f"- 🛡️ {notice['text']}" for notice in display["notices"]))
+
+
+def show_exchange(exchange: dict) -> bool:
+    """Affiche un échange ; renvoie vrai si la demande est encore en cours de traitement."""
+    detail = load_detail(exchange)
+    if detail:
+        note_turns(exchange, detail)
+    for turn in exchange["turns"]:
+        st.chat_message(turn["role"]).markdown(turn["content"])
+    if not detail:
+        return False
+    display = detail["display"]
+    if display["waiting"]:
+        show_waiting(detail)
+    if display["progress"]:
+        show_progress(display["progress"], exchange["sent_at"])
+    if display["answer"]:
+        show_answer(display["answer"])
+    show_reasoning(detail)
+    return detail["status"] not in FINAL_STATUSES and detail["status"] != "clarifying"
 
 
 def page_assistant() -> None:
-    """Page 1 : chat, intention, plan et avancement."""
+    """Page 1 : fil de discussion, progression, réponse et raisonnement de chaque demande."""
     st.header("Assistant")
     state = st.session_state
-    state.setdefault("messages", [])
+    state.setdefault("exchanges", [])
     state.user_id = st.sidebar.text_input("Identifiant utilisateur", value=state.get("user_id", "demo"))
-    resumed = st.sidebar.text_input("Reprendre une demande (identifiant)", key="resume_id")
-    if resumed and resumed != state.get("request_id"):
-        state.request_id, state.awaiting_reply, state.reported = resumed.strip(), False, None
-    prompt = st.chat_input("Votre demande (ex. « Crée une tâche pour Sara : relancer Atlas »)")
+    resume_exchange(st.sidebar.text_input("Reprendre une demande (identifiant)", key="resume_id").strip())
+    awaiting = bool(state.exchanges) and state.exchanges[-1]["awaiting_reply"]
+    prompt = st.chat_input("Votre réponse à la question" if awaiting else
+                           "Votre demande (ex. « Crée une tâche pour Sara : relancer Atlas »)")
     if prompt:
         send_message(prompt)
-    detail = api("GET", f"/requests/{state.request_id}") if state.get("request_id") else None
-    if detail:
-        report_progress(detail)
-    for message in state.messages:
-        st.chat_message(message["role"]).write(message["content"])
-    if not detail:
-        return
-    st.divider()
-    st.caption(f"Demande `{detail['request_id']}` — statut : **{STATUS_LABELS.get(detail['status'], detail['status'])}**")
-    show_plan(detail)
-    if detail["status"] in ACTIVE_STATUSES or detail["status"] == "awaiting_approval":
+    active = [show_exchange(exchange) for exchange in state.exchanges]
+    if state.exchanges:
+        state.request_id = state.exchanges[-1]["request_id"]
+    if any(active):
         time.sleep(POLL_SECONDS)
         st.rerun()
 
@@ -160,6 +265,22 @@ def show_approval(item: dict) -> None:
             decide(item["id"], "reject", None, comment)
 
 
+def clear_focus() -> None:
+    """Revient à la liste complète des validations."""
+    st.session_state.focus_request = None
+
+
+def focused(items: list[dict]) -> list[dict]:
+    """Validations de la demande ouverte depuis la page Assistant, sinon toutes."""
+    request_id = st.session_state.get("focus_request")
+    selected = [item for item in items if item["request_id"] == request_id]
+    if not selected:
+        return items
+    st.info(f"Validations de la demande `{request_id}`.")
+    st.button("Voir toutes les validations", on_click=clear_focus)
+    return selected
+
+
 def page_validations() -> None:
     """Page 2 : actions en attente, avec approuver, modifier, refuser."""
     st.header("Validations")
@@ -171,7 +292,7 @@ def page_validations() -> None:
     st.metric("Validations en attente", len(items))
     if not items:
         st.info("Aucune action en attente de validation.")
-    for item in items:
+    for item in focused(items):
         show_approval(item)
 
 
@@ -210,6 +331,7 @@ def main() -> None:
     labels = {name: (f"Validations ({count})" if name == "Validations" and count else name)
               for name in PAGES}
     choice = st.sidebar.radio("Page", list(PAGES), format_func=labels.get, key="page")
+    st.caption(SIMULATION)
     PAGES[choice]()
 
 
