@@ -1,0 +1,87 @@
+
+
+################ s1 : Crée une tâche pour Sara : relancer le client Atlas avant vendredi
+
+--- Après envoi — étapes vues : ['Analyse de la demande', 'Préparation du plan'] — 39.4 s
+Crée une tâche pour Sara : relancer le client Atlas avant vendredi
+
+smart_toy
+
+Tâche n° 11 créée : « Relancer le client Atlas », pour Sara, échéance le 2026-12-25.
+
+keyboard_arrow_right
+
+Raisonnement de l'agent
+
+--- Bloc « Raisonnement de l'agent » déplié
+Crée une tâche pour Sara : relancer le client Atlas avant vendredi
+
+smart_toy
+
+Tâche n° 11 créée : « Relancer le client Atlas », pour Sara, échéance le 2026-12-25.
+
+keyboard_arrow_down
+
+Raisonnement de l'agent
+
+Demande 9539e828-4dc0-4f7f-8712-1936ce940bb6 — statut : terminée
+
+Intention détectée : creer_tache — confiance 95%
+
+Informations extraites
+
+title : Relancer le client Atlas
+assignee : Sara
+date_text : avant vendredi
+due_date : 2026-12-25
+
+Plan : Créer la tâche pour Sara.
+
+1. ✔️ Créer la tâche « Relancer le client Atlas » pour Sara — outil tasks.create — risque moyen — faite
+
+{...}
+
+--- Page Journal
+Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont simulés : aucun email ne quitte cette machine.
+
+Journal
+
+Identifiant de la demande
+
+Durée moyenne des appels au LLM
+
+17108 ms
+
+Événements de sécurité
+
+0
+
+Appels au modèle
+
+2
+
+Durée cumulée
+
+34,2 s
+
+keyboard_arrow_down
+
+Raisonnement de l'agent
+
+Demande 9539e828-4dc0-4f7f-8712-1936ce940bb6 — statut : terminée
+
+Intention détectée : creer_tache — confiance 95%
+
+Informations extraites
+
+title : Relancer le client Atlas
+assignee : Sara
+date_text : avant vendredi
+due_date : 2026-12-25
+
+Plan : Créer la tâche pour Sara.
+
+1. ✔️ Créer la tâche « Relancer le client Atlas » pour Sara — outil tasks.create — risque moyen — faite
+
+{...}
+[s1 : 01:21:51 → 01:22:41]

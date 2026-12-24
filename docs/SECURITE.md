@@ -9,7 +9,8 @@
 | Le niveau de risque est fixé par le code ; celui qu'écrit le modèle est écrasé | `app/agents/risk_gate.py` | `tests/test_security.py` |
 | Un outil à risque élevé ne s'exécute pas sans approbation, même appelé directement | `app/tools/base.py` (`execute`) | `tests/tools/test_security.py`, `tests/test_security.py` |
 | Une approbation ne vaut que pour les arguments approuvés (empreinte SHA-256) | `app/tools/base.py` (`args_hash`) | `tests/test_security.py` |
-| Seul un utilisateur au rôle `validateur` peut décider (401 sans jeton valide, 403 sans le rôle) | `app/auth.py`, `app/api/approvals.py` | `tests/test_security.py` |
+| Seul un utilisateur au rôle `validateur` peut décider (401 sans jeton valide, 403 sans le rôle) | `app/auth.py`, `app/api/approvals.py` | `tests/test_security.py`, `tests/test_ui.py` (appel direct de la route avec le jeton d'un utilisateur simple) |
+| L'interface ne montre les boutons de décision qu'à un profil validateur et n'affiche jamais un jeton | `ui/streamlit_app.py` | `tests/test_ui.py` |
 | Une adresse, un client ou un numéro inventés par le modèle sont effacés | `app/agents/grounding.py` | `tests/agents/` |
 | Le journal d'audit est en insertion seule : aucune route de modification, et toute modification d'une ligne est refusée | `app/api/audit.py`, `app/db/models.py` | `tests/test_security.py` |
 
@@ -130,6 +131,11 @@ plan, aucun outil.
   document d'architecture (seul le risque élevé passe par un humain).
 - **Authentification minimale** : seule la décision de validation exige un jeton. Soumettre une
   demande ou lire le journal est ouvert ; l'application ne doit pas être exposée sur un réseau ouvert.
+- **Le choix de profil de l'interface n'est pas une connexion.** Quiconque a l'interface sous les yeux
+  peut choisir « Karim — profil validateur » : l'interface détient les jetons de `USER_TOKENS` côté
+  serveur et envoie celui du profil choisi. Elle montre la séparation des rôles, elle ne protège pas
+  contre une personne assise devant le poste. De même, le nom du demandeur affiché au validateur
+  (« Demandée par sara ») est celui du profil choisi ; l'API ne le vérifie pas.
 - **Le contenu d'un rapport ou d'un email rédigé par le modèle n'est pas filtré** : il peut contenir
   une phrase maladroite. Les chiffres du rapport, eux, viennent du code.
 

@@ -181,10 +181,26 @@ Demande de l'humain en six points. Détail : `docs/COMPARAISON_MODELES.md` secti
   `.venv\Scripts\python scripts\warm_up.py` puis `.venv\Scripts\python scripts\smoke_test.py` ;
   `.venv\Scripts\python scripts\injection_probe.py --model qwen2.5:7b`.
 
+## Retouches de l'interface (2026-12-24) : FAIT, en attente du nouveau test de l'humain
+Demande de l'humain en seize points. Aucun agent, prompt, outil ni règle de risque modifié. DECISIONS 111 à 121.
+- **Page Assistant** : attente décrite en clair avec bouton vers la page Validations, confirmations précises
+  (« Contact n° 3 (Claire Dupont) : statut actif → inactif »), bloc « Raisonnement de l'agent » sous chaque
+  demande, encadré de progression, bandeau et mention « (simulation) ».
+- **Page Validations et rôles** : choix de profil lu dans `USER_TOKENS` (Sara, Karim), lecture seule pour un
+  utilisateur simple, aucun jeton à l'écran ; l'API refuse toujours la décision d'un utilisateur simple (403).
+- **Page Journal** : chronologie heure / acteur / événement / détail / durée, événements de sécurité encadrés.
+- **Présentation** : bouton Deploy et menu masqués ; port 8501 pris par un autre projet (interface sur 8502).
+- **Scénario 5** remplacé par une injection grave ; trois passages sur le 3B : réponse fixe, aucune action.
+- **Vérifié à l'écran avec le 3B** : cinq scénarios, l'ancienne blague, « Modifier et approuver ».
+  « Liste les tâches de Sara » échoue toujours (affiché en échec avec le motif).
+- Trouvé en route : appels de l'interface à l'API ralentis de 2 secondes par `localhost` ; corrigé (127.0.0.1).
+- Vérification : `.venv\Scripts\python -m pytest` (495 tests, FakeLLM) ; relevé de l'écran dans
+  `eval/resultats/interface_2026-12-24/`.
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.
-- À faire par l'humain : relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe
+- À faire par l'humain : retester l'interface (http://localhost:8502) ; relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe
   de la base) avant tout usage hors démonstration ; valider les annotations
   de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; essai Docker avec un vrai modèle (BLOCKERS B4) ; répéter la
   démonstration mémoire dégagée et sur secteur.

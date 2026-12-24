@@ -65,8 +65,10 @@ destinataire ou le champ modifié change, l'empreinte change et l'outil refuse.
 
 **10. Qui a le droit d'approuver ?**
 Seulement un utilisateur au rôle `validateur`, reconnu par son jeton. Sans jeton valide : refus
-(401). Avec un jeton de simple utilisateur : refus (403). Limite assumée : c'est une
-authentification de démonstration, et les autres routes ne sont pas protégées.
+(401). Avec un jeton de simple utilisateur : refus (403). Dans l'interface, on choisit un profil
+(Sara, utilisateur ; Karim, validateur) : avec celui de Sara, la page Validations est en lecture
+seule. Limite assumée : c'est une authentification de démonstration, le choix de profil n'est pas une
+connexion, et les autres routes ne sont pas protégées.
 → `app/auth.py`, `app/api/approvals.py`
 
 **11. Comment savez-vous ce qui s'est passé pour une demande ?**

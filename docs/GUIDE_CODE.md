@@ -255,7 +255,13 @@ comme n'importe quel texte d'utilisateur : une donnée, placée entre balises.
 ## Hors de `app/`
 
 - `ui/streamlit_app.py` : l'interface, trois pages (Assistant, Validations, Journal). Elle ne fait
-  qu'appeler l'API.
+  qu'appeler l'API. Le profil (Sara, utilisateur ; Karim, validateur) se choisit dans la barre
+  latérale ; les profils viennent de `USER_TOKENS` et aucun jeton n'est affiché.
+- `app/api/display.py` : ce que l'écran affiche pour une demande (bloc `display` de
+  `GET /requests/{id}`) : action de chaque étape en clair, confirmation détaillée, étapes retirées et
+  valeurs rejetées avec leur raison, étape de traitement en cours. Il décrit ce que le graphe a
+  enregistré ; il ne décide rien. `app/api/audit.py` ajoute de même à chaque événement du journal un
+  libellé, un résumé et une marque de sécurité.
 - `scripts/warm_up.py` : charge le modèle et lui fait lire chaque prompt avant une démonstration.
 - `scripts/seed_demo.py` : ajoute des données de démonstration.
 - `scripts/smoke_test.py` : joue les cinq scénarios avec le vrai modèle et vérifie le résultat.

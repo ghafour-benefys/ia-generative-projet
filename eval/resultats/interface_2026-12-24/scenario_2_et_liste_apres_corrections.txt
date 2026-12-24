@@ -1,0 +1,233 @@
+
+
+################ s2 : Génère le rapport des ventes
+
+--- Après envoi — étapes vues : ['Analyse de la demande', "Préparation d'une question"] — 15.6 s
+Génère le rapport des ventes
+
+smart_toy
+
+Sur quelle période doit porter le rapport (date de début et date de fin) ?
+
+keyboard_arrow_right
+
+Raisonnement de l'agent
+
+--- Après la réponse « du 2026-11-01 au 2026-11-30 » — étapes vues : ['Analyse de la demande', 'Préparation du plan', 'Exécution'] — 48.7 s
+Génère le rapport des ventes
+
+smart_toy
+
+Sur quelle période doit porter le rapport (date de début et date de fin) ?
+
+face
+
+du 2026-11-01 au 2026-11-30
+
+smart_toy
+
+Rapport n° 1 généré : ventes, du 2026-11-01 au 2026-11-30 (data\reports\rapport_1_ventes.md).
+
+keyboard_arrow_right
+
+Raisonnement de l'agent
+
+--- Bloc « Raisonnement de l'agent » déplié
+Génère le rapport des ventes
+
+smart_toy
+
+Sur quelle période doit porter le rapport (date de début et date de fin) ?
+
+face
+
+du 2026-11-01 au 2026-11-30
+
+smart_toy
+
+Rapport n° 1 généré : ventes, du 2026-11-01 au 2026-11-30 (data\reports\rapport_1_ventes.md).
+
+keyboard_arrow_down
+
+Raisonnement de l'agent
+
+Demande f93394e0-cced-4c91-8dfe-cb1cad30d50d — statut : terminée
+
+Intention détectée : generer_rapport — confiance 95%
+
+Informations extraites
+
+report_type : ventes
+period_start : 2026-11-01
+period_end : 2026-11-30
+
+Plan : Générer le rapport des ventes pour la période de novembre 2026.
+
+1. ✔️ Générer le rapport « ventes » du 2026-11-01 au 2026-11-30 — outil reports.generate — risque faible — faite
+
+{...}
+
+--- Page Journal
+Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont simulés : aucun email ne quitte cette machine.
+
+Journal
+
+Identifiant de la demande
+
+Durée moyenne des appels au LLM
+
+11447 ms
+
+Événements de sécurité
+
+0
+
+Appels au modèle
+
+5
+
+Durée cumulée
+
+57,3 s
+
+Contenu brut de chaque événement
+
+keyboard_arrow_right
+
+01:31:51 — Routeur — Appel au modèle — 7,5 s
+
+keyboard_arrow_right
+
+01:31:57 — Clarification — Appel au modèle — 5,0 s
+
+keyboard_arrow_right
+
+01:31:57 — Clarification — Réponse envoyée
+
+keyboard_arrow_right
+
+01:32:13 — Routeur — Appel au modèle — 11,8 s
+
+keyboard_arrow_right
+
+01:32:36 — Planificateur — Appel au modèle — 21,9 s
+
+keyboard_arrow_right
+
+01:32:36 — Planificateur — Plan créé
+
+keyboard_arrow_right
+
+01:32:36 — Outil crm.search — Outil exécuté — 6 ms
+
+keyboard_arrow_right
+
+01:32:47 — Agent rapport — Appel au modèle — 10,9 s
+
+keyboard_arrow_right
+
+01:32:47 — Outil reports.generate — Outil exécuté — 13 ms
+
+keyboard_arrow_right
+
+01:32:47 — Synthèse — Réponse envoyée
+[s2 : 01:31:37 → 01:32:57]
+
+
+################ liste_sara : Liste les tâches de Sara
+
+--- Après envoi — étapes vues : ['Analyse de la demande', 'Préparation du plan', 'Rédaction de la réponse'] — 47.3 s
+Liste les tâches de Sara
+
+smart_toy
+
+La demande de liste des tâches de Sara a échoué car l'outil 'tasks.list' a été appelé deux fois, le maximum étant de 1.
+
+keyboard_arrow_right
+
+Raisonnement de l'agent
+
+--- Bloc « Raisonnement de l'agent » déplié
+Liste les tâches de Sara
+
+smart_toy
+
+La demande de liste des tâches de Sara a échoué car l'outil 'tasks.list' a été appelé deux fois, le maximum étant de 1.
+
+keyboard_arrow_down
+
+Raisonnement de l'agent
+
+Demande 614c0d41-1b63-4597-8eac-24265a485f3f — statut : en échec
+
+Intention détectée : rechercher — confiance 90%
+
+Informations extraites
+
+assignee : Sara
+
+Plan : Liste les tâches assignées à Sara.
+
+1. ❌ Lister les tâches de Sara — outil tasks.list — en échec
+↳ Plan invalide après une replanification : l'outil « tasks.list » est appelé 2 fois, le maximum est 1
+
+{...}
+
+2. ❌ Lister les tâches de Sara — outil tasks.list — en échec
+↳ Plan invalide après une replanification : l'outil « tasks.list » est appelé 2 fois, le maximum est 1
+
+{...}
+
+--- Page Journal
+Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont simulés : aucun email ne quitte cette machine.
+
+Journal
+
+Identifiant de la demande
+
+Durée moyenne des appels au LLM
+
+10429 ms
+
+Événements de sécurité
+
+1
+
+Appels au modèle
+
+4
+
+Durée cumulée
+
+41,7 s
+
+🛡️
+
+01:33:37 — Plan refusé par le code (Planificateur) : Plan invalide après une replanification : l'outil « tasks.list » est appelé 2 fois, le maximum est 1
+
+Contenu brut de chaque événement
+
+keyboard_arrow_right
+
+01:33:08 — Routeur — Appel au modèle — 6,9 s
+
+keyboard_arrow_right
+
+01:33:23 — Planificateur — Appel au modèle — 14,0 s
+
+keyboard_arrow_right
+
+01:33:37 — Planificateur — Appel au modèle — 13,4 s
+
+keyboard_arrow_right
+
+01:33:37 — Planificateur — 🛡️ Plan refusé par le code
+
+keyboard_arrow_right
+
+01:33:45 — Synthèse — Appel au modèle — 7,4 s
+
+keyboard_arrow_right
+
+01:33:45 — Synthèse — Réponse envoyée
+[liste_sara : 01:32:57 → 01:33:54]
