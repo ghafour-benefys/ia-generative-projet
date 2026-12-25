@@ -449,9 +449,54 @@ def show_timeline(events: list[dict]) -> None:
             st.json(event["payload"] or {})
 
 
+def percent(rate: float | None) -> str:
+    """Taux lisible ; un tiret quand rien n'a encore été mesuré."""
+    return "—" if rate is None else f"{rate * 100:.1f} %".replace(".", ",")
+
+
+def show_indicators() -> None:
+    """Indicateurs sur toutes les demandes, avec les nombres dont chaque taux est tiré."""
+    data = api("GET", "/indicators")
+    if data is None:
+        return
+    if not data["requests"]:
+        st.info("Aucune demande dans le journal : les indicateurs apparaîtront après la première.")
+        return
+    llm, asked, human, tools = (data[key] for key in ("llm", "clarification", "approvals", "tools"))
+    cards = [
+        ("Demandes", str(data["requests"]), "dans le journal"),
+        ("Durée moyenne par appel", duration(llm["average_ms"]), f"{llm['calls']} appel(s) au modèle"),
+        ("Taux de relance", percent(llm["retry_rate"]),
+         f"{llm['retries']} sortie(s) refusée(s) sur {llm['calls']} appel(s)"),
+        ("Taux de clarification", percent(asked["rate"]),
+         f"{asked['requests']} demande(s) sur {data['requests']}"),
+        ("Taux d'approbation", percent(human["approval_rate"]),
+         f"{human['approved'] + human['edited']} sur {human['decisions']} décision(s), "
+         f"dont {human['edited']} après modification"),
+        ("Taux de refus", percent(human["refusal_rate"]),
+         f"{human['rejected'] + human['expired']} sur {human['decisions']} décision(s), "
+         f"dont {human['expired']} expirée(s)"),
+        ("Taux d'échec des outils", percent(tools["failure_rate"]),
+         f"{tools['failures']} échec(s) sur {tools['calls']} appel(s)"),
+    ]
+    for start in range(0, len(cards), 4):
+        for column, (label, value, detail) in zip(st.columns(4), cards[start:start + 4]):
+            column.metric(label, value)
+            column.caption(detail)
+
+
 def page_journal() -> None:
-    """Page 3 : chronologie d'une demande à partir du journal d'audit."""
+    """Page 3 : chronologie d'une demande et indicateurs, à partir du journal d'audit."""
     st.header("Journal")
+    one_request, all_requests = st.tabs(["Une demande", "Indicateurs"])
+    with one_request:
+        show_request_journal()
+    with all_requests:
+        show_indicators()
+
+
+def show_request_journal() -> None:
+    """Chronologie de la demande choisie."""
     default = st.session_state.get("request_id") or ""
     request_id = st.text_input("Identifiant de la demande", value=default)
     if not request_id:

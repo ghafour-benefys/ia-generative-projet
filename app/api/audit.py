@@ -1,4 +1,4 @@
-"""Route de consultation du journal d'audit (lecture seule)."""
+"""Routes de consultation du journal d'audit et de ses indicateurs (lecture seule)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.api.display import NOTICE_EVENTS, notice
 from app.db.models import AuditLog
 from app.db.session import session_scope
+from app.indicators import compute_indicators
 
 router = APIRouter(tags=["audit"])
 
@@ -98,3 +99,10 @@ def get_audit(request_id: str) -> list[dict]:
         rows = db.scalars(select(AuditLog).where(AuditLog.request_id == request_id)
                           .order_by(AuditLog.id)).all()
         return [event_view(row) for row in rows]
+
+
+@router.get("/indicators")
+def get_indicators() -> dict:
+    """Indicateurs sur toutes les demandes, calculés à partir du journal."""
+    with session_scope() as db:
+        return compute_indicators(db)

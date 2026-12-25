@@ -229,6 +229,11 @@ Deux fonctions : créer une demande, mettre à jour son statut, son intention, s
 plan créé, approbation demandée ou décidée, outil appelé ou en échec, valeur rejetée, étape
 retirée…). Pourquoi : on peut reconstituer une demande entière à partir du journal, durées comprises.
 
+### `app/indicators.py`
+`compute_indicators` lit le journal et calcule les indicateurs de la section 17 : durée moyenne des appels
+au modèle, taux de relance, de clarification, d'approbation, de refus et d'échec des outils. Rien n'est
+stocké : le journal reste la source unique. Sans mesure, un taux vaut `None` et l'écran affiche « — ».
+
 ---
 
 ## Entrées et sorties

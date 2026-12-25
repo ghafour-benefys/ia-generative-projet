@@ -229,6 +229,14 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 - `docs/ARCHITECTURE.md` (section 9.2) mis à jour ; seul le PDF d'origine dit encore « moyen » pour `tasks.update`.
 - Vérification : `.venv\Scripts\python -m pytest` (590 tests, FakeLLM).
 
+## Indicateurs tirés du journal (2026-12-25) : FAIT, branche `agent/indicateurs`
+- Section 17 du document : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de
+  refus et d'échec des outils (`app/indicators.py`, `GET /indicators`, onglet « Indicateurs » de la page Journal).
+  DECISIONS 131 et 132. Aucun agent, prompt, outil ni règle de risque modifié ; aucun test existant modifié.
+- Vérifié avec le LLM simulé : API réelle sur PostgreSQL 16 (chiffres identiques au journal), écran sur SQLite.
+  Non vérifié : avec un vrai modèle.
+- Vérification : `.venv\Scripts\python -m pytest` (601 tests, FakeLLM).
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.

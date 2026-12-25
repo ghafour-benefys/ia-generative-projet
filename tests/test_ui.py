@@ -515,3 +515,38 @@ def test_attente_modele_en_chargement_annoncee(api_client, sans_relance):
         llm.end_warmup()
     assert len(legendes) == 1
     assert "se charge" in legendes[0] and "dizaine de minutes" in legendes[0]
+
+
+# --- onglet Indicateurs de la page Journal ----------------------------------------------------
+
+def _indicateurs(at):
+    """Valeur affichée de chaque indicateur, par libellé."""
+    return {metric.label: metric.value for metric in at.tabs[1].metric}
+
+
+def test_indicateurs_sans_aucune_demande(api_client):
+    at = _run("Journal")
+    assert not at.exception and not at.error
+    assert [tab.label for tab in at.tabs] == ["Une demande", "Indicateurs"]
+    assert "Aucune demande" in at.tabs[1].info[0].value and not at.tabs[1].metric
+
+
+def test_indicateurs_affiches_avec_les_nombres_dont_ils_sont_tires(api_client):
+    api_client.post("/requests", json={"message": "Crée une tâche : appeler Atlas"})
+    for decision in ("approve", "reject"):
+        api_client.post("/requests", json={"message": CONTACT})
+        approval_id = api_client.get("/approvals").json()[0]["id"]
+        api_client.post(f"/approvals/{approval_id}/decision", headers=VALIDATEUR,
+                        json={"decision": decision})
+    at = _run("Journal")
+    assert not at.exception and not at.error
+    values = _indicateurs(at)
+    assert values["Demandes"] == "3" and values["Taux de relance"] == "0,0 %"
+    assert values["Taux d'approbation"] == "50,0 %" and values["Taux de refus"] == "50,0 %"
+    assert "1 sur 2 décision(s), dont 0 après modification" in [c.value for c in at.tabs[1].caption]
+
+
+def test_indicateur_sans_mesure_affiche_un_tiret(api_client):
+    api_client.post("/requests", json={"message": "Crée une tâche : appeler Atlas"})
+    values = _indicateurs(_run("Journal"))
+    assert values["Taux d'approbation"] == "—" and values["Taux d'échec des outils"] == "0,0 %"

@@ -216,7 +216,7 @@ Chat Streamlit | Email IMAP | Webhook
 | Agents métier | `app/agents/workers/` | Un agent par famille d'outils, outils restreints |
 | Outils | `app/tools/` | 11 outils ; `execute()` valide, vérifie l'approbation, journalise |
 | Données | `app/db/` | SQLAlchemy : données métier simulées, `requests`, `approvals`, `audit_log` |
-| API | `app/main.py`, `app/api/`, `app/channels/` | 9 routes |
+| API | `app/main.py`, `app/api/`, `app/channels/` | 10 routes (les 9 du document et `/indicators`) |
 | Interface | `ui/streamlit_app.py` | Assistant, Validations, Journal |
 
 ### Sécurité : ce qui est garanti par le code
@@ -251,6 +251,7 @@ Chat Streamlit | Email IMAP | Webhook
 | GET | `/approvals?status=pending` | File des validations |
 | POST | `/approvals/{id}/decision` | `{decision: approve\|edit\|reject, edited_args?, comment?}` — en-tête `X-User-Token` d'un validateur (401 sans jeton valide, 403 sans le rôle) |
 | GET | `/audit?request_id=` | Journal d'une demande |
+| GET | `/indicators` | Indicateurs sur toutes les demandes : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de refus, d'échec des outils |
 | POST | `/webhooks/inbound` | Entrée d'un système tiers (jeton partagé) |
 | GET | `/tools` | Catalogue des outils et leur risque |
 | GET | `/health` | État de l'API, de la base et du LLM |
