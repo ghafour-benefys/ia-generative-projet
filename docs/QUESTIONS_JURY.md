@@ -68,7 +68,8 @@ Seulement un utilisateur au rôle `validateur`, reconnu par son jeton. Sans jeto
 (401). Avec un jeton de simple utilisateur : refus (403). Dans l'interface, on choisit un profil
 (Sara, utilisateur ; Karim, validateur) : avec celui de Sara, la page Validations est en lecture
 seule. Limite assumée : c'est une authentification de démonstration, le choix de profil n'est pas une
-connexion, et les autres routes ne sont pas protégées.
+connexion, et les autres routes ne sont pas protégées. En option (`ROLE_SEPARATION=true`), un validateur
+ne peut pas valider sa propre demande.
 → `app/auth.py`, `app/api/approvals.py`
 
 **11. Comment savez-vous ce qui s'est passé pour une demande ?**
@@ -136,7 +137,7 @@ déjà exécutée. La liste complète est dans le README, section « Limites con
 
 **20. Que feriez-vous avec trois mois de plus ?**
 Dans l'ordre : une machine avec carte graphique pour tenir moins de dix secondes par demande ; une
-vraie authentification et la séparation des rôles ; le branchement sur un vrai CRM et une vraie
+vraie authentification ; le branchement sur un vrai CRM et une vraie
 messagerie derrière la même validation humaine ; un jeu d'évaluation plus grand, avec plusieurs
 passages par modèle pour mesurer la variation.
 → `docs/RAPPORT.md` (section « Perspectives »)

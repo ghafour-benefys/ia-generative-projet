@@ -8,7 +8,7 @@
 # Il n'affiche aucun jeton.
 
 $names = "LLM_BACKEND", "OLLAMA_URL", "LLM_MODEL", "DEMO_MODEL", "LLM_KEEP_ALIVE",
-         "INTERNAL_EMAIL_DOMAIN", "USER_TOKENS", "VALIDATOR_TOKEN"
+         "INTERNAL_EMAIL_DOMAIN", "USER_TOKENS", "ROLE_SEPARATION", "VALIDATOR_TOKEN"
 $file = Join-Path (Split-Path $PSScriptRoot -Parent) ".env"
 if (-not (Test-Path $file)) {
     Write-Host "Fichier .env introuvable : copier .env.example en .env puis le remplir."

@@ -11,6 +11,7 @@
 | Une approbation ne vaut que pour les arguments approuvés (empreinte SHA-256) | `app/tools/base.py` (`args_hash`) | `tests/test_security.py` |
 | Seul un utilisateur au rôle `validateur` peut décider (401 sans jeton valide, 403 sans le rôle) | `app/auth.py`, `app/api/approvals.py` | `tests/test_security.py`, `tests/test_ui.py` (appel direct de la route avec le jeton d'un utilisateur simple) |
 | L'interface ne montre les boutons de décision qu'à un profil validateur et n'affiche jamais un jeton | `ui/streamlit_app.py` | `tests/test_ui.py` |
+| En option (`ROLE_SEPARATION=true`), un validateur ne peut pas valider sa propre demande ; l'auteur vient du jeton | `app/auth.py`, `app/api/approvals.py`, `app/api/requests.py` | `tests/test_separation_roles.py` |
 | Une adresse, un client ou un numéro inventés par le modèle sont effacés | `app/agents/grounding.py` | `tests/agents/` |
 | Une étape répétée à l'identique n'est exécutée qu'une fois ; un filtre de statut inventé est retiré d'une liste de tâches | `app/agents/plan_policy.py`, `app/agents/grounding.py` | `tests/agents/test_plan_repetitions.py` |
 | Le journal d'audit est en insertion seule : aucune route de modification, et toute modification d'une ligne est refusée | `app/api/audit.py`, `app/db/models.py` | `tests/test_security.py` |
@@ -131,13 +132,16 @@ plan, aucun outil.
   l'intention : une tâche inutile peut être créée par une demande détournée. Modifier ou supprimer une
   tâche ou un contact passe toujours par un validateur. C'est le compromis du
   document d'architecture (seul le risque élevé passe par un humain).
-- **Authentification minimale** : seule la décision de validation exige un jeton. Soumettre une
+- **Authentification minimale** : par défaut, seule la décision de validation exige un jeton. Soumettre une
   demande ou lire le journal est ouvert ; l'application ne doit pas être exposée sur un réseau ouvert.
 - **Le choix de profil de l'interface n'est pas une connexion.** Quiconque a l'interface sous les yeux
   peut choisir « Karim — profil validateur » : l'interface détient les jetons de `USER_TOKENS` côté
   serveur et envoie celui du profil choisi. Elle montre la séparation des rôles, elle ne protège pas
   contre une personne assise devant le poste. De même, le nom du demandeur affiché au validateur
-  (« Demandée par sara ») est celui du profil choisi ; l'API ne le vérifie pas.
+  (« Demandée par sara ») est celui du profil choisi ; l'API ne le vérifie que si `ROLE_SEPARATION=true`.
+- **Limites de la séparation des rôles** : l'auteur d'une demande reçue par webhook ou par email est celui
+  qu'annonce le système tiers ou l'expéditeur, sans lien avec un jeton ; un validateur qui passe par ces canaux
+  n'est pas reconnu. Une personne qui détient deux jetons n'est pas détectée non plus.
 - **Le contenu d'un rapport ou d'un email rédigé par le modèle n'est pas filtré** : il peut contenir
   une phrase maladroite. Les chiffres du rapport, eux, viennent du code.
 

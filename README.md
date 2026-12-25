@@ -145,6 +145,7 @@ Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docke
 | `IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD` | Boîte email à relever ; vides = canal désactivé | vides |
 | `WEBHOOK_TOKEN` | Jeton attendu dans l'en-tête `X-Webhook-Token` | vide (webhook refusé) |
 | `USER_TOKENS` | Utilisateurs : `identifiant:rôle:jeton,…` (rôles `utilisateur`, `validateur`) ; le jeton va dans l'en-tête `X-User-Token`. L'interface en tire son choix de profil | vide (aucune décision possible) |
+| `ROLE_SEPARATION` | `true` : un validateur ne peut plus valider sa propre demande (seulement la refuser) ; soumettre une demande ou y répondre exige alors un jeton. Prévoir un second validateur | `false` |
 | `VALIDATOR_TOKEN` | Jeton d'un validateur, pour appeler l'API à la main ; l'interface ne le lit plus | vide |
 | `API_URL` | Adresse de l'API vue par l'interface | `http://127.0.0.1:8000` |
 
@@ -319,8 +320,8 @@ la qualité d'un modèle.
   (résultats et limites : `docs/TEST_DOCKER_VRAI_MODELE.md`).
 - **Authentification minimale** : un jeton par utilisateur et deux rôles ; seule la décision de
   validation exige un jeton (`validateur`). Les autres routes (soumettre une demande, lire la file ou
-  le journal) restent ouvertes, et la « séparation des rôles » (interdire de valider sa propre demande,
-  section 16 du document) n'est pas faite. À ne pas exposer sur un réseau ouvert.
+  le journal) restent ouvertes ; avec `ROLE_SEPARATION=true`, soumettre une demande ou y répondre exige
+  aussi un jeton. À ne pas exposer sur un réseau ouvert.
 - **Envoi d'email simulé** : `email.send` marque le brouillon comme envoyé, rien ne part.
 - **CRM simulé limité aux contacts** ; le type « commande » cité dans le document n'a pas de table.
 - **Canal email** : la question de clarification part en brouillon de réponse, mais la réponse du

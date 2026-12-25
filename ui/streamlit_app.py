@@ -103,6 +103,17 @@ def choose_profile() -> dict:
     return profiles[index]
 
 
+def token_headers() -> dict:
+    """En-tête portant le jeton du profil courant ; il reste côté serveur."""
+    return {"X-User-Token": st.session_state.current["token"]}
+
+
+def is_own_request(item: dict) -> bool:
+    """Vrai si la séparation des rôles interdit au profil courant de valider cette demande."""
+    author = (item.get("requested_by") or "").strip().casefold()
+    return bool(item.get("role_separation")) and author == st.session_state.current["user_id"].casefold()
+
+
 def can_decide() -> bool:
     """Vrai si le profil courant porte le rôle « validateur »."""
     return st.session_state.current["role"] == ROLE_VALIDATOR
@@ -126,12 +137,14 @@ def send_message(text: str) -> None:
     exchanges = thread()
     last = exchanges[-1] if exchanges else None
     if last and last["awaiting_reply"]:
-        if api("POST", f"/requests/{last['request_id']}/reply", json={"message": text}):
+        if api("POST", f"/requests/{last['request_id']}/reply", json={"message": text},
+               headers=token_headers()):
             last["turns"].append({"role": "user", "content": text})
             last["awaiting_reply"], last["sent_at"] = False, time.time()
         return
     user_id = st.session_state.current["user_id"]
-    result = api("POST", "/requests", json={"message": text, "channel": "chat", "user_id": user_id})
+    result = api("POST", "/requests", json={"message": text, "channel": "chat", "user_id": user_id},
+                 headers=token_headers())
     if result:
         exchanges.append(new_exchange(result["request_id"], text))
 
@@ -295,8 +308,7 @@ def page_assistant() -> None:
 def decide(approval_id: int, decision: str, edited_args: dict | None, comment: str) -> None:
     """Envoie la décision avec le jeton du profil courant ; l'API vérifie le rôle."""
     body = {"decision": decision, "edited_args": edited_args, "comment": comment or None}
-    headers = {"X-User-Token": st.session_state.current["token"]}
-    if api("POST", f"/approvals/{approval_id}/decision", json=body, headers=headers):
+    if api("POST", f"/approvals/{approval_id}/decision", json=body, headers=token_headers()):
         st.rerun()
 
 
@@ -350,6 +362,17 @@ def show_decision_form(item: dict) -> None:
         decide(item["id"], "reject", None, comment)
 
 
+def show_own_request(item: dict) -> None:
+    """Demande du validateur lui-même : il peut la refuser, un autre validateur doit l'approuver."""
+    st.info("Vous êtes l'auteur de cette demande : un autre validateur doit l'approuver. "
+            "Vous pouvez seulement la refuser.")
+    st.markdown("**Arguments**")
+    st.json(item["args"])
+    comment = st.text_input("Commentaire", key=f"approval_{item['id']}_comment")
+    if st.button("Refuser", key=f"approval_{item['id']}_reject"):
+        decide(item["id"], "reject", None, comment)
+
+
 def show_approval(item: dict) -> None:
     """Affiche une action en attente ; les boutons de décision sont réservés au validateur."""
     with st.container(border=True):
@@ -358,7 +381,9 @@ def show_approval(item: dict) -> None:
             show_email(item["email"])
         if item["before"] or item["after"]:
             show_changes(item)
-        if can_decide():
+        if can_decide() and is_own_request(item):
+            show_own_request(item)
+        elif can_decide():
             show_decision_form(item)
         else:
             st.markdown("**Arguments**")

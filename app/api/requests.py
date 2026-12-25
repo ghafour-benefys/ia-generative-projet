@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.display import build_display
+from app.auth import ROLE_VALIDATOR, User, is_same_user, request_author
 from app.db.models import Request
 from app.db.requests import create_request, update_request
 from app.db.session import session_scope
@@ -66,9 +67,11 @@ def request_detail(row: Request) -> dict:
 
 
 @router.post("/requests", status_code=202)
-def post_request(body: RequestIn, background: BackgroundTasks) -> dict:
+def post_request(body: RequestIn, background: BackgroundTasks,
+                 author: User | None = Depends(request_author)) -> dict:
     """Soumet une demande ; le traitement se poursuit en tâche de fond."""
-    request_id = submit_request(body.message, body.channel, body.user_id, background)
+    user_id = author.user_id if author else body.user_id
+    request_id = submit_request(body.message, body.channel, user_id, background)
     return request_summary(_load(request_id))
 
 
@@ -79,9 +82,13 @@ def get_request(request_id: str) -> dict:
 
 
 @router.post("/requests/{request_id}/reply", status_code=202)
-def post_reply(request_id: str, body: ReplyIn, background: BackgroundTasks) -> dict:
+def post_reply(request_id: str, body: ReplyIn, background: BackgroundTasks,
+               author: User | None = Depends(request_author)) -> dict:
     """Répond à la question de clarification et relance le graphe."""
     row = _load(request_id)
+    if author and author.role == ROLE_VALIDATOR and not is_same_user(author.user_id, row.user_id):
+        raise HTTPException(status_code=403, detail="Séparation des rôles : un validateur ne peut pas "
+                                                    "compléter la demande d'un autre")
     if row.status != "clarifying":
         raise HTTPException(status_code=409, detail="Cette demande n'attend pas de réponse")
     update_request(request_id, status="received")

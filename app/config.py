@@ -5,6 +5,18 @@ import os
 from dataclasses import dataclass
 
 
+TRUE_VALUES = ("true", "1", "oui")
+FALSE_VALUES = ("false", "0", "non", "")
+
+
+def _flag(name: str) -> bool:
+    """Option oui/non, désactivée par défaut ; une faute de frappe est signalée, jamais ignorée."""
+    value = os.environ.get(name, "").strip().lower()
+    if value not in TRUE_VALUES + FALSE_VALUES:
+        raise ValueError(f"{name} : valeur inconnue {value!r} (attendu : true | false)")
+    return value in TRUE_VALUES
+
+
 @dataclass(frozen=True)
 class Settings:
     """Configuration de l'application, issue de l'environnement."""
@@ -26,6 +38,7 @@ class Settings:
     imap_password: str
     webhook_token: str
     user_tokens: str
+    role_separation: bool
     api_url: str
 
     @property
@@ -55,5 +68,6 @@ def get_settings() -> Settings:
         imap_password=env("IMAP_PASSWORD", ""),
         webhook_token=env("WEBHOOK_TOKEN", ""),
         user_tokens=env("USER_TOKENS", ""),
+        role_separation=_flag("ROLE_SEPARATION"),
         api_url=env("API_URL", "http://localhost:8000"),
     )

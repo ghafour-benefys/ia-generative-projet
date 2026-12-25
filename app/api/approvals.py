@@ -8,8 +8,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import User, require_validator
+from app.auth import User, is_same_user, require_validator
 from app.agents.approval import DecisionError, decide, expire_stale_approvals, has_pending
+from app.config import get_settings
 from app.db.models import Approval, Contact, Request, Task
 from app.db.session import session_scope
 from app.graph import resume_request
@@ -113,6 +114,7 @@ def describe(db: Session, approval: Approval) -> dict:
         "deletion": approval.tool.endswith(".delete"),
         "raw_message": request.raw_message if request else None,
         "requested_by": request.user_id if request else None,
+        "role_separation": get_settings().role_separation,
         "email": email or None,
         "before": record,
         "after": approval.args.get("fields"),
@@ -127,6 +129,17 @@ def _expire(db: Session, background: BackgroundTasks) -> None:
     """Expire les approbations trop anciennes et relance les demandes concernées."""
     for request_id in expire_stale_approvals(db):
         background.add_task(resume_request, request_id, "expired")
+
+
+def _refuse_own_request(db: Session, approval_id: int, decision: str, user: User) -> None:
+    """Séparation des rôles : 403 si un validateur valide sa propre demande ; la refuser reste permis."""
+    if decision == "reject" or not get_settings().role_separation:
+        return
+    approval = db.get(Approval, approval_id)
+    request = db.get(Request, approval.request_id) if approval else None
+    if request and is_same_user(request.user_id, user.user_id):
+        raise HTTPException(status_code=403, detail="Séparation des rôles : vous ne pouvez pas valider "
+                                                    "votre propre demande")
 
 
 @router.get("/approvals")
@@ -146,6 +159,7 @@ def post_decision(approval_id: int, body: DecisionIn, background: BackgroundTask
     """Enregistre la décision d'un validateur ; le graphe reprend quand plus rien n'est en attente."""
     with session_scope() as db:
         _expire(db, background)
+        _refuse_own_request(db, approval_id, body.decision, user)
         try:
             approval = decide(db, approval_id, ApprovalDecision(step_id=0, **body.model_dump()),
                               user.user_id)

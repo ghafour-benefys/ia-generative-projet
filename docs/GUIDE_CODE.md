@@ -75,6 +75,8 @@ Reconnaît un utilisateur à son jeton (`X-User-Token`) et connaît deux rôles,
 `validateur`. `require_validator` protège la route de décision : 401 sans jeton valide, 403 sans le
 rôle. Pourquoi : approuver une action sensible est justement le contrôle de sécurité ; il ne doit
 pas être ouvert à n'importe qui, et le nom inscrit au journal vient du jeton, pas d'un champ libre.
+Avec `ROLE_SEPARATION=true`, `request_author` prend aussi l'auteur d'une demande dans le jeton : sinon un
+validateur signerait du nom d'un autre, puis validerait sa propre demande.
 
 ---
 

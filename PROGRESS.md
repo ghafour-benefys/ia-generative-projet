@@ -237,6 +237,12 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
   Non vérifié : avec un vrai modèle.
 - Vérification : `.venv\Scripts\python -m pytest` (601 tests, FakeLLM).
 
+## Séparation des rôles (2026-12-25) : FAIT, branche `agent/separation-roles`
+- Section 16 du document : `ROLE_SEPARATION=true` interdit à un validateur de valider sa propre demande.
+  Désactivée par défaut : la démonstration ne change pas. DECISIONS 133 ; limites dans `docs/SECURITE.md`.
+- Vérifié avec le LLM simulé : tests et API réelle (SQLite). Aucun test existant modifié.
+- Vérification : `.venv\Scripts\python -m pytest` (623 tests, FakeLLM).
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.

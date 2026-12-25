@@ -38,6 +38,19 @@ def authenticate(token: str | None) -> User:
     raise HTTPException(status_code=401, detail="Jeton utilisateur absent ou inconnu (en-tête X-User-Token)")
 
 
+def request_author(x_user_token: str | None = Header(default=None)) -> User | None:
+    """Auteur reconnu par son jeton si la séparation des rôles est active, sinon `None`.
+
+    Sans jeton, l'auteur ne serait qu'un texte libre : un validateur signerait du nom d'un autre.
+    """
+    return authenticate(x_user_token) if get_settings().role_separation else None
+
+
+def is_same_user(first: str, second: str) -> bool:
+    """Compare deux identifiants sans tenir compte de la casse ni des espaces."""
+    return first.strip().casefold() == second.strip().casefold()
+
+
 def require_validator(x_user_token: str | None = Header(default=None)) -> User:
     """Dépendance FastAPI : seul un utilisateur au rôle `validateur` peut décider."""
     user = authenticate(x_user_token)

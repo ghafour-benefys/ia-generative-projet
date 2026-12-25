@@ -550,3 +550,43 @@ def test_indicateur_sans_mesure_affiche_un_tiret(api_client):
     api_client.post("/requests", json={"message": "Crée une tâche : appeler Atlas"})
     values = _indicateurs(_run("Journal"))
     assert values["Taux d'approbation"] == "—" and values["Taux d'échec des outils"] == "0,0 %"
+
+
+# --- séparation des rôles ---------------------------------------------------------------------
+
+def test_separation_des_roles_un_validateur_ne_peut_que_refuser_sa_demande(api_client, sans_relance,
+                                                                           monkeypatch):
+    monkeypatch.setenv("ROLE_SEPARATION", "true")
+    at = _run()
+    _profil(at, "Chef")
+    at.chat_input[0].set_value(CONTACT).run()
+    assert not at.exception and not at.error
+    at = _run("Validations")
+    _profil(at, "Chef")
+    assert not at.exception and BOUTONS & {b.label for b in at.button} == {"Refuser"}
+    assert any("un autre validateur doit l'approuver" in i.value for i in at.info)
+    next(b for b in at.button if b.label == "Refuser").click().run()
+    assert not at.error and api_client.get("/approvals").json() == []
+
+
+def test_separation_des_roles_la_demande_d_un_autre_garde_les_trois_boutons(api_client, sans_relance,
+                                                                            monkeypatch):
+    monkeypatch.setenv("ROLE_SEPARATION", "true")
+    at = _run()
+    _profil(at, "Sara")
+    at.chat_input[0].set_value(CONTACT).run()
+    at = _run("Validations")
+    _profil(at, "Chef")
+    assert not at.exception and BOUTONS <= {b.label for b in at.button}
+
+
+def test_separation_des_roles_reponse_a_une_question_envoyee_avec_le_jeton(api_client, sans_relance,
+                                                                           monkeypatch):
+    monkeypatch.setenv("ROLE_SEPARATION", "true")
+    at = _run()
+    _profil(at, "Sara")
+    at.chat_input[0].set_value("Crée une tâche").run()
+    at.run()
+    at.chat_input[0].set_value("Relancer Atlas").run()
+    assert not at.exception and not at.error
+    assert api_client.get(f"/requests/{at.session_state.request_id}").json()["status"] != "clarifying"

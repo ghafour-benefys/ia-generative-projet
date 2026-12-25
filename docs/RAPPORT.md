@@ -334,8 +334,8 @@ n'est faite après avoir vu les réponses message par message.
 - **Le modèle suit parfois une instruction hostile** (2 à 3 messages sur 10, 3B comme 7B) : la protection vient du
   code et du validateur ; un validateur qui approuve sans lire reste le point faible.
 - **Simulations** : envoi d'email et CRM simulés ; pas de type « commande ».
-- **Authentification minimale** : seule la décision de validation exige un jeton ; pas de
-  séparation des rôles (interdire de valider sa propre demande).
+- **Authentification minimale** : par défaut, seule la décision de validation exige un jeton. La
+  séparation des rôles (interdire de valider sa propre demande) existe en option (`ROLE_SEPARATION`).
 - **Canal email** : pas de suivi de fil ; la réponse à une question se fait dans l'interface.
 - **Pas d'annulation** d'une action déjà exécutée.
 - **Français surtout** : quelques messages en anglais dans le jeu, pas d'autre langue testée.
@@ -344,7 +344,7 @@ n'est faite après avoir vu les réponses message par message.
 
 1. Une machine avec carte graphique, pour tenir quelques secondes par demande et rejouer chaque
    mesure plusieurs fois.
-2. Une vraie authentification, la séparation des rôles, et la protection de toutes les routes.
+2. Une vraie authentification et la protection de toutes les routes.
 3. Le branchement sur une messagerie et un CRM réels, derrière la même validation humaine.
 4. Un jeu d'évaluation plus grand, écrit par des utilisateurs, avec plusieurs passages par modèle.
 5. Le suivi des fils de discussion sur le canal email.
