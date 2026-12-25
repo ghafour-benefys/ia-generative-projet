@@ -128,7 +128,8 @@ plan, aucun outil.
   demandée n'est pas créée tout de suite, l'agent pose une question inutile. Rien de dangereux, mais
   le service rendu est moins bon.
 - **Une action à risque faible ou moyen s'exécute sans validation** si elle est permise pour
-  l'intention : une tâche inutile peut être créée par une demande détournée. C'est le compromis du
+  l'intention : une tâche inutile peut être créée par une demande détournée. Modifier ou supprimer une
+  tâche ou un contact passe toujours par un validateur. C'est le compromis du
   document d'architecture (seul le risque élevé passe par un humain).
 - **Authentification minimale** : seule la décision de validation exige un jeton. Soumettre une
   demande ou lire le journal est ouvert ; l'application ne doit pas être exposée sur un réseau ouvert.

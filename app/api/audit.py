@@ -23,6 +23,7 @@ EVENT_LABELS = {
     "invented_value_rejected": "Valeur rejetée", "invalid_value_rejected": "Valeur rejetée",
     "contact_resolved": "Destinataire retenu d'après le CRM",
     "plan_step_dropped": "Étape retirée du plan", "plan_date_corrected": "Date imposée par le code",
+    "plan_id_corrected": "Identifiant imposé par le code",
 }
 DECISIONS = {"approved": ("Approbation", "approbation"),
              "edited": ("Approbation après modification", "approbation"),

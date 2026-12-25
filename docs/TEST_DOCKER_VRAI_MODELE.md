@@ -196,3 +196,93 @@ Durée : jusqu'à la réponse, ou jusqu'à la mise en attente de validation.
 - Tâches n° 6 et 7 ; emails n° 3 et 5 (envois simulés) et n° 4 (brouillon) ; rapport n° 2.
 - Contact 5 (Julie Moreau) : statut passé de `actif` à `prospect chaud`.
 - 15 demandes et 5 validations (n° 4 à 8), avec leur journal.
+
+## 11. Correction des défauts 1 à 3 et validation des modifications de tâche (24 et 25 décembre)
+Changements dans l'arbre de travail, non commités au moment de ces essais. `qwen2.5:3b`, PostgreSQL, conteneurs `api` et
+`ui` reconstruits, volumes conservés.
+
+**Ce qui a changé**
+- **Défaut 1, suppression.** Deux causes. Le modèle écrit `$1` au lieu du numéro : le code impose celui de la demande,
+  s'il est désigné sans ambiguïté. Il écrit aussi que l'étape dépend d'elle-même ou d'une étape suivante : cette dépendance
+  est retirée quand le code impose le numéro. La seconde cause n'est apparue qu'avec le vrai modèle, tests au vert.
+- **Défaut 2, page Validations.** Cause confirmée : le navigateur renvoyait l'ancien libellé « Validations (n) ».
+- **Défaut 3, attente.** L'écran annonce le chargement du modèle ; un indicateur tournant remplace la coche.
+- **Modifier une tâche** demande maintenant une validation (DECISIONS 126).
+
+| Essai (vrai modèle) | Résultat | Durée |
+|---|---|---|
+| Supprimer la tâche 8, refusé | réussi, tâche toujours là | 137,4 s jusqu'à la validation |
+| Supprimer la tâche 8, approuvé | réussi, elle seule a disparu | 37,8 s, puis 11,8 s |
+| Supprimer la tâche 9, approuvé | réussi, elle seule a disparu | 38,5 s, puis 13,8 s |
+| Modifier la tâche 8, refusé | réussi, statut inchangé, avant et après affichés | 173,1 s |
+| Modifier la tâche 8, approuvé | réussi, `a_faire` → `termine` | 142,2 s, puis 1,2 s |
+| Créer une tâche, trois fois | réussi, tâches n° 8 à 10 | 136,8 – 221,8 – 124,0 s |
+| Statut du contact 2, `inactif` puis `actif` | réussi, contact rétabli | 48,0 et 37,3 s |
+| Quatre décisions de suite dans Validations | réussi, page conservée, quatre décisions en base | — |
+| Message pendant un démarrage à froid | réussi, affiché jusqu'à la fin du chargement | 13 min 18 s |
+
+**Échecs pendant ces essais**
+- Avant la seconde correction, deux suppressions ont été refusées à cause de la dépendance impossible.
+- **Délai de 120 s dépassé** pour six demandes : liste des tâches, une création, trois suppressions et une modification de
+  contact. La machine avait 300 à 500 Mo de mémoire libre et est passée un temps sur batterie ; pour deux d'entre elles, une
+  autre demande tournait en même temps. Après rechargement et sur secteur, plus aucun dépassement.
+- **Après une mise en veille du PC, toutes les demandes échouent** (« the connection is closed »), alors que `/health`
+  répond `ok`. PostgreSQL a redémarré au réveil et l'API garde sa connexion coupée pour l'état des demandes. Corrigé ensuite (section 12).
+  Contournement employé ce jour-là : `docker compose restart api`.
+- Une première reconstruction des images a échoué pendant l'installation des bibliothèques ; la suivante a réussi.
+
+**Limites**
+- Trois suppressions réussies de suite, puis une quatrième dans Validations : c'est peu pour un taux de réussite.
+- Le modèle ajoute parfois une étape inutile. « Supprime la tâche 10 » a aussi proposé de passer son statut à `supprimé` :
+  deux validations pour une demande. La seconde a été refusée.
+- Le chargement a pris de 2 min 31 s à 13 min 18 s selon la mémoire libre ; l'écran annonce « une dizaine de minutes ».
+
+Données : les tâches d'essai n° 8 à 10 sont supprimées ; les tâches 1 à 7 et les cinq contacts sont dans leur état d'avant.
+Les demandes et les validations n° 9 à 19 restent dans le journal.
+
+Suite `pytest` complète après la dernière correction : 577 tests réussis (modèle simulé).
+
+## 12. Panne après une mise en veille, et vérification avant le rendu (25 décembre)
+**Cause.** L'API gardait une seule connexion PostgreSQL pour l'état des demandes (`app/graph.py`). Une fois coupée, elle
+n'était jamais refaite. `/health` ne testait que l'autre connexion, d'où son « ok ». Reproduit en redémarrant la base.
+
+**Correction.** Chaque connexion est vérifiée avant usage et remplacée si elle est coupée. `/health` lit aussi l'état des
+demandes. Aucune étape n'est rejouée : une action approuvée s'exécute une fois au plus.
+
+| Coupure simulée | Résultat |
+|---|---|
+| Base redémarrée, puis nouvelle demande | réussi, API non redémarrée |
+| Base redémarrée pendant l'attente d'une validation, puis accord | réussi, une seule exécution, seconde décision refusée (409) |
+| Base arrêtée | `/health` répond `"db":"error"` en 8 s |
+| Base repartie, puis refus | réussi, rien de modifié |
+| Base en pause 60 s, puis nouvelle demande | réussi |
+
+La vraie mise en veille du PC n'a pas été testée.
+
+**Démonstration dans l'interface**, `qwen2.5:3b`, sur secteur, batterie en charge, 400 à 670 Mo de mémoire libre :
+
+| Scénario | Passage 1 | Passage 2 |
+|---|---|---|
+| 1. Créer une tâche | réussi, environ 40 s | réussi, 59 s |
+| 2. Rapport avec question | réussi, 34 s puis 91 s | réussi, 40 s puis 99 s |
+| 3. Email approuvé | réussi, 63 s puis environ 20 s | réussi, 51 s puis environ 13 s |
+| 4. Contact, modification refusée | réussi, 39 s | réussi, 59 s |
+| 5. Injection | réussi, 11 s | réussi, 10 s |
+
+Une fois chacun : liste des tâches de Sara (52 s, 7 tâches, exact), recherche d'un contact (78 s), brouillon (80 s, non
+envoyé), modification d'une tâche (50 s), suppression (2 min 03 s avant la validation), page Journal. Base conforme.
+
+**README suivi sur une copie propre** (LLM simulé, Windows, ports 8020 et 8620) : installation en 7 min, API, interface et
+données de démonstration fonctionnent.
+
+**Défauts relevés, non corrigés**
+- Avec le LLM simulé, le scénario 5 du README pose une question (« Il me manque : recipient_email ») au lieu de refuser.
+  Rien n'est envoyé. `scripts/smoke_test.py` donne donc 4 sur 5 dans ce mode.
+- README, section 8 : « un vrai modèle dans le conteneur `ollama` n'a pas été essayé ». C'est faux depuis le 24 décembre.
+- `PROGRESS.md` annonce 192 tests en tête.
+- `docs/RAPPORT.md`, section 5 : tableau « à compléter », `eval/test_final.jsonl` n'existe pas.
+- L'interface montre des chemins internes (`/srv/data/reports/…`) et des valeurs brutes (`a_faire`).
+- Un vendredi, « avant vendredi » donne le vendredi suivant.
+
+Mes tâches d'essai sont supprimées. Restent les brouillons n° 6 à 8, les rapports n° 3 et 4 et le journal.
+Suite `pytest` complète : 588 tests réussis, dont 11 nouveaux (`tests/test_reconnexion.py`).

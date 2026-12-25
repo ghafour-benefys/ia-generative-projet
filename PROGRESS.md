@@ -220,6 +220,14 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
   `docs/TEST_DOCKER_VRAI_MODELE.md`.
 - Vérification : `.venv\Scripts\python -m pytest` (526 tests, FakeLLM) ; `docker compose up -d --build`, puis `/health`.
 
+## Suppression de tâche, page Validations, attente, validation des modifications (2026-12-25) : FAIT
+- Défauts 1 à 3 de la section 10 corrigés ; `tasks.update` à risque élevé. DECISIONS 126 à 128.
+- Essais réels (3B, PostgreSQL) : section 11 de `docs/TEST_DOCKER_VRAI_MODELE.md`.
+- Panne après une mise en veille : connexion à la base refaite automatiquement, `/health` corrigé. DECISIONS 129,
+  section 12 du même document. La vraie mise en veille n'a pas été testée.
+- `docs/ARCHITECTURE.md` (section 9.2) mis à jour ; seul le PDF d'origine dit encore « moyen » pour `tasks.update`.
+- Vérification : `.venv\Scripts\python -m pytest` (588 tests, FakeLLM).
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.

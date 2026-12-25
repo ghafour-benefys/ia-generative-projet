@@ -36,6 +36,7 @@ SECURITY_BOXES = {"approbation": st.success, "refus": st.error, "valeur_rejetee"
                   "etape_retiree": st.warning, "plan_refuse": st.warning}
 REFUSALS = ("rejected", "expired")
 WAIT_HINT = "Le modèle tourne sur cette machine : comptez de quelques secondes à une minute."
+LOAD_HINT = "Le modèle se charge en mémoire : cela peut prendre une dizaine de minutes."
 
 
 def api(method: str, path: str, **kwargs: object) -> object | None:
@@ -60,6 +61,18 @@ def pending_count() -> int:
     except httpx.HTTPError:
         return 0
     return len(response.json())
+
+
+def wait_hint() -> str:
+    """Message d'attente : dit si le modèle est encore en cours de chargement.
+
+    Une panne de `/health` ne s'affiche pas ici : la demande elle-même la signalera.
+    """
+    try:
+        loading = httpx.request("GET", f"{API_URL}/health", timeout=10).json()["llm"] == "loading"
+    except (httpx.HTTPError, ValueError, KeyError):
+        return WAIT_HINT
+    return LOAD_HINT if loading else WAIT_HINT
 
 
 def load_profiles() -> list[dict]:
@@ -163,12 +176,15 @@ def show_waiting(detail: dict) -> None:
 
 
 def show_progress(progress: dict, sent_at: float | None) -> None:
-    """Indicateur de progression : étape en cours, étapes faites, temps écoulé."""
+    """Indicateur de progression : étape en cours, étapes faites, temps écoulé.
+
+    Sans bloc `with` : en sortant du bloc, Streamlit marque l'encadré « terminé » (une coche).
+    """
     elapsed = f" ({int(time.time() - sent_at)} s)" if sent_at else ""
-    with st.status(f"{progress['current']}…{elapsed}", state="running", expanded=True):
-        for stage in progress["stages"]:
-            st.markdown(f"{STAGE_ICONS[stage['state']]} {stage['label']}")
-        st.caption(WAIT_HINT)
+    box = st.status(f"{progress['current']}…{elapsed}", state="running", expanded=True)
+    for stage in progress["stages"]:
+        box.markdown(f"{STAGE_ICONS[stage['state']]} {stage['label']}")
+    box.caption(wait_hint())
 
 
 def show_answer(answer: str) -> None:
@@ -455,17 +471,36 @@ def page_journal() -> None:
 PAGES = {"Assistant": page_assistant, "Validations": page_validations, "Journal": page_journal}
 
 
+def keep_page(menu_key: str) -> None:
+    """Retient la page que l'utilisateur vient de choisir dans le menu."""
+    st.session_state.page = st.session_state[menu_key]
+
+
+def choose_page(count: int) -> str:
+    """Menu des pages, avec le nombre de validations en attente.
+
+    Le navigateur renvoie le libellé affiché ; quand le nombre change, l'ancien libellé n'existe
+    plus et Streamlit reviendrait à la première page. La page est donc retenue à part, et le menu
+    change de clé en même temps que de libellé.
+    """
+    page, menu_key = st.session_state.setdefault("page", "Assistant"), f"menu_{count}"
+    if st.session_state.get(menu_key) != page:
+        st.session_state[menu_key] = page
+    labels = {name: (f"Validations ({count})" if name == "Validations" and count else name)
+              for name in PAGES}
+    st.sidebar.radio("Page", list(PAGES), format_func=labels.get, key=menu_key,
+                     on_change=keep_page, args=(menu_key,))
+    return page
+
+
 def main() -> None:
     """Point d'entrée : navigation entre les trois pages."""
     st.set_page_config(page_title="Agent d'automatisation", page_icon="🤖", layout="wide")
     st.sidebar.title("Agent d'automatisation")
     st.session_state.current = choose_profile()
-    count = pending_count()
-    labels = {name: (f"Validations ({count})" if name == "Validations" and count else name)
-              for name in PAGES}
-    choice = st.sidebar.radio("Page", list(PAGES), format_func=labels.get, key="page")
+    page = choose_page(pending_count())
     st.caption(SIMULATION)
-    PAGES[choice]()
+    PAGES[page]()
 
 
 main()

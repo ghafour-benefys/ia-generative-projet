@@ -130,6 +130,10 @@ Deux précisions. Le schéma envoyé au modèle borne déjà le nombre d'étapes
 (`plan_schema`) : un petit modèle ne peut plus énumérer des étapes sans fin. Et les dates du plan ne
 sont pas celles du modèle : l'échéance d'une tâche et la période d'un rapport sont reprises de
 l'intention, où le code les a calculées (`impose_dates`, événement `plan_date_corrected`).
+Même idée pour le numéro d'une tâche ou d'un contact à modifier ou à supprimer (`impose_ids`, événement
+`plan_id_corrected`) : si le modèle écrit une référence inutilisable (`$1`), le code met le numéro que le
+routeur a extrait, à condition que la demande le désigne sans ambiguïté (« la tâche 5 »). Numéro absent,
+différent ou multiple (« 5 ou 6 ») : le plan est refusé, rien n'est fait.
 
 ### `app/agents/plan_policy.py`
 Les règles de forme du plan : quels outils sont permis pour chaque intention (une demande de tâche
@@ -189,7 +193,7 @@ exécute et écrit au journal. Pourquoi : la protection ne repose pas sur le gra
 direct à `execute` échoue sans approbation, et une approbation ne vaut plus si les arguments changent.
 
 ### `app/tools/tasks.py`
-Créer, lister, modifier, supprimer une tâche. La suppression est à risque élevé.
+Créer, lister, modifier, supprimer une tâche. La modification et la suppression sont à risque élevé.
 
 ### `app/tools/crm.py`
 Chercher, lire, modifier, supprimer un contact du CRM simulé. Modifier renvoie les valeurs avant

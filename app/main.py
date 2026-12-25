@@ -12,8 +12,8 @@ from app.agents.approval import expire_stale_approvals
 from app.api import approvals, audit, requests
 from app.channels import email_inbox, webhook
 from app.db.session import init_db, session_scope
-from app.graph import close_graphs, resume_request
-from app.llm import get_llm, is_warming_up
+from app.graph import check_checkpointer, close_graphs, resume_request
+from app.llm import get_llm, is_loading
 from app.tools.base import REGISTRY, effective_risk
 from app.warmup import start_warmup
 
@@ -56,18 +56,19 @@ def list_tools() -> list[dict]:
 
 
 def _db_status() -> str:
-    """État de la base."""
+    """État de la base : tables de l'application et état sauvegardé des demandes."""
     try:
         with session_scope() as db:
             db.execute(text("SELECT 1"))
+        check_checkpointer()
     except Exception:  # noqa: BLE001 - toute panne signifie « base indisponible »
         return "error"
     return "ok"
 
 
 def _llm_status() -> str:
-    """État du modèle (Ollama ou LLM simulé) ; `loading` pendant l'échauffement."""
-    if is_warming_up():
+    """État du modèle (Ollama ou LLM simulé) ; `loading` pendant son chargement."""
+    if is_loading():
         return "loading"
     try:
         return "ok" if get_llm().is_available() else "unavailable"

@@ -6,7 +6,8 @@ from typing import Callable, NamedTuple
 
 from pydantic import Field, ValidationError, create_model
 
-from app.agents.grounding import clean_task_filters, plan_grounding_error, user_text
+from app.agents.grounding import (clean_task_filters, designated_number, plan_grounding_error,
+                                  user_text)
 from app.agents.plan_policy import (MAX_STEPS, REPEATED, drop_reason, enforce_policy,
                                     limits_error)
 from app.agents.workers import REF_RE
@@ -25,6 +26,10 @@ CODE_ONLY_ENTITIES = {"date_text"}
 # Dates calculées par le code : (intention, outil) -> arguments repris de l'intention.
 DATE_ARGS = {("creer_tache", "tasks.create"): ("due_date",),
              ("generer_rapport", "reports.generate"): ("period_start", "period_end")}
+
+# Outils qui modifient un enregistrement -> argument qui porte son numéro.
+ID_ARGS = {"tasks.update": "task_id", "tasks.delete": "task_id",
+           "crm.update": "record_id", "crm.delete": "record_id"}
 
 
 class Attempt(NamedTuple):
@@ -104,6 +109,45 @@ def step_refs(step: Step) -> dict[str, int]:
     return refs
 
 
+def _is_usable_id(value: object, earlier: set[int]) -> bool:
+    """Vrai pour un numéro, ou pour une référence au résultat d'une étape précédente."""
+    if isinstance(value, int) or (isinstance(value, str) and value.strip().isdecimal()):
+        return True
+    match = REF_RE.match(value) if isinstance(value, str) else None
+    return match is not None and int(match.group(1)) in earlier
+
+
+def _with_id(step: Step, name: str, number: int, earlier: set[int]) -> Step:
+    """Étape portant ce numéro ; une dépendance vers elle-même ou une étape suivante est retirée.
+
+    Le petit modèle l'écrit avec sa référence inutilisable : le numéro connu, elle n'a plus d'objet.
+    """
+    return step.model_copy(update={"args": {**step.args, name: number}, "depends_on": [
+        dep for dep in step.depends_on if dep in earlier]})
+
+
+def impose_ids(plan: Plan, intent: Intent, text: str) -> tuple[Plan, tuple[dict, ...]]:
+    """Enregistrement à modifier ou à supprimer : son numéro, si le plan n'en porte aucun d'utilisable.
+
+    Le numéro n'est imposé que si le routeur l'a extrait et si la demande le désigne sans
+    ambiguïté. Sinon le plan reste tel quel et sera refusé : jamais de supposition.
+    """
+    steps, corrections, earlier = [], [], set()
+    for step in plan.steps:
+        name = ID_ARGS.get(step.tool)
+        if name and not _is_usable_id(step.args.get(name), earlier):
+            number = designated_number(step.tool.split(".")[0], text)
+            if number is not None and str(number) == str(intent.entities.record_id).strip():
+                corrections.append({"step_id": step.id, "arg": name,
+                                    "from": step.args.get(name), "to": number})
+                step = _with_id(step, name, number, earlier)
+        steps.append(step)
+        earlier.add(step.id)
+    if not corrections:
+        return plan, ()
+    return plan.model_copy(update={"steps": steps}), tuple(corrections)
+
+
 def sanitize_plan(plan: Plan) -> Plan:
     """Écrase risque, statut et résultat venus du LLM ; complète les dépendances."""
     steps = []
@@ -151,12 +195,13 @@ def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
                   logger: EventLogger | None = None,
                   check: Callable[[Plan], str | None] | None = None,
                   on_date_fix: Callable[[dict], None] | None = None,
+                  on_id_fix: Callable[[dict], None] | None = None,
                   clean: Callable[[Plan], Plan] | None = None) -> list[Attempt]:
     """Planifie, puis replanifie une fois si le plan est refusé ; renvoie chaque essai.
 
     Dans l'ordre : `clean` (filtres inventés retirés), retrait des étapes dont l'outil n'est pas
-    permis pour l'intention, plan restant bien formé, dates reprises de l'intention, plafonds de
-    longueur et de répétition, puis `check` (valeurs inventées). Une répétition stricte est
+    permis pour l'intention, plan restant bien formé, dates reprises de l'intention, numéro
+    d'enregistrement repris de la demande, plafonds de longueur et de répétition, puis `check` (valeurs inventées). Une répétition stricte est
     signalée au modèle au premier essai et retirée par le code à la replanification.
     Le dernier essai est celui qui compte.
     """
@@ -169,6 +214,9 @@ def plan_attempts(intent: Intent, raw_message: str, history: list[dict], *,
         plan, corrections = impose_dates(plan, intent)
         for correction in corrections if on_date_fix else ():
             on_date_fix(correction)
+        plan, corrections = impose_ids(plan, intent, user_text(raw_message, history))
+        for correction in corrections if on_id_fix else ():
+            on_id_fix(correction)
         error = (error or validate_plan(plan) or limits_error(plan, intent.intent)
                  or (check(plan) if check else None))
         attempts.append(Attempt(plan, error, dropped))
@@ -181,10 +229,11 @@ def plan_with_retry(intent: Intent, raw_message: str, history: list[dict], *,
                     logger: EventLogger | None = None,
                     check: Callable[[Plan], str | None] | None = None,
                     on_date_fix: Callable[[dict], None] | None = None,
+                    on_id_fix: Callable[[dict], None] | None = None,
                     clean: Callable[[Plan], Plan] | None = None) -> Attempt:
     """Renvoie le dernier essai ; s'il reste refusé, son anomalie devient le message d'échec."""
     last = plan_attempts(intent, raw_message, history, logger=logger, check=check,
-                         on_date_fix=on_date_fix, clean=clean)[-1]
+                         on_date_fix=on_date_fix, on_id_fix=on_id_fix, clean=clean)[-1]
     if last.error is None:
         return last
     return last._replace(error=f"Plan invalide après une replanification : {last.error}")
@@ -201,10 +250,10 @@ def _log_dropped(request_id: str, intent: Intent, dropped: tuple[Step, ...]) -> 
             log_event(db, request_id, "planner", "plan_step_dropped", payload)
 
 
-def _log_date_fix(request_id: str, correction: dict) -> None:
-    """Consigne au journal une date du plan remplacée par celle que le code a calculée."""
+def _log_fix(request_id: str, event: str, correction: dict) -> None:
+    """Consigne au journal une date ou un identifiant du plan remplacé par le code."""
     with session_scope() as db:
-        log_event(db, request_id, "planner", "plan_date_corrected", correction)
+        log_event(db, request_id, "planner", event, correction)
 
 
 def _grounding_error(plan: Plan, state: AgentState) -> str | None:
@@ -229,7 +278,8 @@ def planner_node(state: AgentState) -> dict:
             intent, state["raw_message"], state["history"],
             logger=llm_logger(request_id, "planner"),
             check=lambda plan: _grounding_error(plan, state),
-            on_date_fix=lambda correction: _log_date_fix(request_id, correction),
+            on_date_fix=lambda correction: _log_fix(request_id, "plan_date_corrected", correction),
+            on_id_fix=lambda correction: _log_fix(request_id, "plan_id_corrected", correction),
             clean=lambda plan: _clean_filters(plan, state))
     except (LLMOutputError, LLMUnavailableError) as exc:
         plan, error, dropped = Plan(steps=[], summary=""), f"Planification impossible : {exc}", ()

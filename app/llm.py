@@ -22,6 +22,8 @@ TRUNCATED = "a atteint le plafond de"
 # Levé quand aucun échauffement n'est en cours : les demandes peuvent appeler le modèle.
 _warmup_done = threading.Event()
 _warmup_done.set()
+# Levé pendant qu'une demande recharge un modèle déchargé.
+_reloading = threading.Event()
 # Un seul rechargement à la fois : `ps` liste déjà un modèle encore en cours de chargement.
 _load_lock = threading.Lock()
 
@@ -39,6 +41,11 @@ def end_warmup() -> None:
 def is_warming_up() -> bool:
     """Indique si l'échauffement du modèle est en cours."""
     return not _warmup_done.is_set()
+
+
+def is_loading() -> bool:
+    """Indique si le modèle se charge : échauffement au démarrage ou rechargement par une demande."""
+    return is_warming_up() or _reloading.is_set()
 
 
 def wait_for_warmup(timeout_s: float | None = None) -> bool:
@@ -113,6 +120,7 @@ class OllamaClient:
 
     def _load(self) -> None:
         """Charge le modèle sans rien générer (requête sans texte), avec le contexte des appels."""
+        _reloading.set()
         try:
             self._loader.generate(model=self._model, options={"num_ctx": self._num_ctx},
                                   keep_alive=self._keep_alive)
@@ -120,6 +128,8 @@ class OllamaClient:
             raise LLMUnavailableError(timeout_message(self._load_timeout_s)) from exc
         except (ollama.ResponseError, ConnectionError, OSError, httpx.HTTPError) as exc:
             raise LLMUnavailableError(f"{UNAVAILABLE} : {exc}") from exc
+        finally:
+            _reloading.clear()
 
     def chat(self, messages: list[dict], schema: dict) -> str:
         """Appelle `/api/chat` avec `format` = schéma JSON et température 0.

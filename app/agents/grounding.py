@@ -25,6 +25,12 @@ CHECKED_ARGS = {"to": "recipient_email", "record_id": "record_id", "customer": "
 CUSTOMER_QUERY_TOOL = "crm.search"
 TASK_LIST_TOOL = "tasks.list"
 STATUS_FILTER = "status"
+# Mots qui désignent un enregistrement, par famille d'outils, puis son ou ses numéros.
+RECORD_WORDS = {"tasks": "taches?", "crm": "contacts?|clients?|enregistrements?|fiches?"}
+NUMBER_SIGN = r"(?:n\s?[°º]|numeros?|id|#)"
+NUMBER = r"\d+(?![\w]|[.,/-]\d)"
+NUMBER_LIST = (rf"{NUMBER}(?:\s*(?:,|\bet\b|\bou\b)\s*(?:(?:la|le|les)\s+)?"
+               rf"(?:{NUMBER_SIGN}\s*)?{NUMBER})*")
 
 
 def fold(text: object) -> str:
@@ -87,6 +93,26 @@ def record_id_is_grounded(value: object, text: str, db: Session) -> bool:
     folded = fold(text)
     return contact is not None and any(
         name and fold(name) in folded for name in (contact.name, contact.company, contact.email))
+
+
+def _numbers_after(words: str, text: str) -> set[int]:
+    """Numéros écrits juste après l'un de ces mots, énumérations comprises (« tâches 5 et 6 »)."""
+    found = re.findall(rf"(?<!\w)(?:{words})\s*(?:{NUMBER_SIGN}\s*)?({NUMBER_LIST})", fold(text))
+    return {int(number) for numbers in found for number in re.findall(r"\d+", numbers)}
+
+
+def designated_number(family: str, text: str) -> int | None:
+    """Seul numéro d'enregistrement que la demande désigne pour cette famille d'outils.
+
+    « la tâche 5 » le désigne ; à défaut, « n° 5 » ou une réponse faite d'un seul numéro, si aucun
+    enregistrement d'une autre famille n'est numéroté. Aucun ou plusieurs numéros : rien.
+    """
+    numbers = _numbers_after(RECORD_WORDS[family], text)
+    others = "|".join(words for name, words in RECORD_WORDS.items() if name != family)
+    if not numbers and not _numbers_after(others, text):
+        numbers = _numbers_after(NUMBER_SIGN, text)
+        numbers |= {int(line) for line in text.splitlines() if re.fullmatch(r"\s*[0-9]+\s*", line)}
+    return numbers.pop() if len(numbers) == 1 else None
 
 
 CHECKS = {"recipient_email": email_is_grounded, "customer": customer_is_grounded,

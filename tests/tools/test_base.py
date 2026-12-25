@@ -5,10 +5,10 @@ import app.tools  # noqa: F401
 from app.schemas import Risk
 from app.tools.base import (REGISTRY, ToolArgsError, ToolExecutionError, UnknownToolError,
                             args_hash, effective_risk, execute)
-from tests.tools.helpers import audit_events
+from tests.tools.helpers import approve, audit_events, make_request
 
 CATALOGUE = {
-    "tasks.create": Risk.MEDIUM, "tasks.list": Risk.LOW, "tasks.update": Risk.MEDIUM,
+    "tasks.create": Risk.MEDIUM, "tasks.list": Risk.LOW, "tasks.update": Risk.HIGH,
     "tasks.delete": Risk.HIGH, "crm.search": Risk.LOW, "crm.get": Risk.LOW,
     "crm.update": Risk.HIGH, "crm.delete": Risk.HIGH, "email.draft": Risk.MEDIUM,
     "email.send": Risk.HIGH, "reports.generate": Risk.LOW,
@@ -32,8 +32,11 @@ def test_arguments_invalides(db):
 
 
 def test_echec_du_handler_journalise(db):
+    request_id = make_request(db)
+    args = {"task_id": 999, "fields": {"status": "termine"}}
+    approve(db, request_id, 1, "tasks.update", args)
     with pytest.raises(ToolExecutionError):
-        execute("tasks.update", {"task_id": 999, "fields": {"status": "termine"}}, db)
+        execute("tasks.update", args, db, request_id=request_id, step_id=1)
     assert audit_events(db) == [("tool:tasks.update", "tool_failed")]
 
 

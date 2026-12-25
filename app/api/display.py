@@ -34,7 +34,7 @@ STAGES = (("analyse", "Analyse de la demande"), ("plan", "Préparation du plan")
           ("execution", "Exécution"), ("reponse", "Rédaction de la réponse"))
 QUESTION_STAGE = "Préparation d'une question"
 NOTICE_EVENTS = ("plan_step_dropped", "invented_value_rejected", "invalid_value_rejected",
-                 "plan_date_corrected", "contact_resolved")
+                 "plan_date_corrected", "plan_id_corrected", "contact_resolved")
 ANSWER_NOTICES = ("etape_retiree", "contact_retenu")
 MAX_LISTED = 10
 
@@ -275,6 +275,10 @@ def notice(event: str, payload: dict) -> dict:
         return {"kind": "date_corrigee", "text": (
             f"Date imposée par le code : {payload['arg']} de l'étape {payload['step_id']}, "
             f"{payload['from']} → {payload['to']}.")}
+    if event == "plan_id_corrected":
+        return {"kind": "identifiant_corrige", "text": (
+            f"Identifiant imposé par le code : {payload['arg']} de l'étape {payload['step_id']}, "
+            f"{payload['from'] or 'absent'} → {payload['to']}.")}
     company = f" ({payload['company']})" if payload.get("company") else ""
     return {"kind": "contact_retenu", "text": (
         f"Destinataire retenu d'après le CRM : {payload['name']}{company}, {payload['email']}.")}

@@ -239,7 +239,7 @@ Chat Streamlit | Email IMAP | Webhook
 
 | Faible (immédiat) | Moyen (immédiat, visible) | Élevé (approbation) |
 |---|---|---|
-| `tasks.list`, `crm.search`, `crm.get`, `reports.generate` | `tasks.create`, `tasks.update`, `email.draft` | `tasks.delete`, `crm.update`, `crm.delete`, `email.send` |
+| `tasks.list`, `crm.search`, `crm.get`, `reports.generate` | `tasks.create`, `email.draft` | `tasks.update`, `tasks.delete`, `crm.update`, `crm.delete`, `email.send` |
 
 ### Routes de l'API
 

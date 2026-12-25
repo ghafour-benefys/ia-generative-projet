@@ -9,7 +9,7 @@ from app.db.models import Contact, Report, Task
 from app.db.session import session_scope
 from app.fake_llm import FakeLLM
 from app.graph import get_state_values, pending_question, resume_request
-from tests.graph_helpers import events, request_row, step_statuses, submit
+from tests.graph_helpers import decide_step, events, request_row, step_statuses, submit
 
 INTENT_TACHE = {"intent": "creer_tache", "confidence": 0.9, "reasoning": "tâche",
                 "entities": {"title": "Relancer Atlas"}}
@@ -139,6 +139,7 @@ def test_echec_d_outil_annule_les_dependantes_et_poursuit_les_independantes(plan
         {"id": 3, "tool": "tasks.create", "args": {"title": "Indépendante"}}]}
     llm.set_llm(FakeLLM([INTENT_TACHE, plan]))
     request_id = submit("Crée une tâche : relancer Atlas")
+    decide_step(request_id, 1, "approve")
     assert step_statuses(request_id) == {1: "failed", 2: "failed", 3: "done"}
     assert [task.title for task in _tasks()] == ["Indépendante"]
     assert ("tool:tasks.update", "tool_failed") in events(request_id)

@@ -384,7 +384,7 @@ def execute(name: str, args: dict, db: Session) -> dict:
 |---|---|---|---|
 | `tasks.create` | `title`, `assignee`, `due_date`, `description` | Moyen | Crée une tâche |
 | `tasks.list` | `assignee`, `status` | Faible | Liste des tâches |
-| `tasks.update` | `task_id`, `fields` | Moyen | Modifie une tâche |
+| `tasks.update` | `task_id`, `fields` | Élevé | Modifie une tâche |
 | `tasks.delete` | `task_id` | Élevé | Supprime une tâche |
 | `crm.search` | `record_type`, `query` | Faible | Recherche |
 | `crm.get` | `record_type`, `record_id` | Faible | Lecture |

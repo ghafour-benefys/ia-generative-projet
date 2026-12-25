@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from threading import Lock
 from typing import Any
 
 import app.tools  # noqa: F401 - enregistre les outils
@@ -32,6 +33,8 @@ from app.state import AgentState
 
 _logger = logging.getLogger("agent.graph")
 _graphs: dict[str, tuple[CompiledStateGraph, Any]] = {}
+_graphs_lock = Lock()
+POOL_TIMEOUT_S = 10
 
 WORKERS = {"task_agent": task_agent_node, "crm_agent": crm_agent_node,
            "email_agent": email_agent_node, "report_agent": report_agent_node}
@@ -81,6 +84,20 @@ def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     return graph.compile(checkpointer=checkpointer)
 
 
+def _open_pool(conninfo: str) -> Any:
+    """Ouvre les connexions PostgreSQL du checkpointer.
+
+    Chaque connexion est vérifiée avant usage : celle qu'une veille du PC ou un redémarrage de la base
+    a coupée est remplacée. Rien n'est rejoué : seule la connexion est refaite, jamais une étape.
+    """
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
+    return ConnectionPool(conninfo, min_size=1, max_size=4, open=True, timeout=POOL_TIMEOUT_S,
+                          check=ConnectionPool.check_connection,
+                          kwargs={"autocommit": True, "row_factory": dict_row})
+
+
 def make_checkpointer() -> tuple[BaseCheckpointSaver, Any]:
     """Crée le checkpointer persistant adossé à la base configurée, et sa connexion."""
     url = get_settings().database_url
@@ -90,11 +107,9 @@ def make_checkpointer() -> tuple[BaseCheckpointSaver, Any]:
         conn = sqlite3.connect(path, check_same_thread=False)
         saver = SqliteSaver(conn, serde=serde)
     else:
-        import psycopg
         from langgraph.checkpoint.postgres import PostgresSaver
-        from psycopg.rows import dict_row
 
-        conn = psycopg.connect(url.replace("+psycopg", ""), autocommit=True, row_factory=dict_row)
+        conn = _open_pool(url.replace("+psycopg", ""))
         saver = PostgresSaver(conn, serde=serde)
     saver.setup()
     return saver, conn
@@ -103,10 +118,16 @@ def make_checkpointer() -> tuple[BaseCheckpointSaver, Any]:
 def get_graph() -> CompiledStateGraph:
     """Renvoie le graphe compilé pour la base configurée (créé une fois)."""
     url = get_settings().database_url
-    if url not in _graphs:
-        saver, conn = make_checkpointer()
-        _graphs[url] = (build_graph(saver), conn)
-    return _graphs[url][0]
+    with _graphs_lock:
+        if url not in _graphs:
+            saver, conn = make_checkpointer()
+            _graphs[url] = (build_graph(saver), conn)
+        return _graphs[url][0]
+
+
+def check_checkpointer() -> None:
+    """Lit l'état sauvegardé comme le ferait une demande ; lève une erreur s'il est injoignable."""
+    get_graph().checkpointer.get_tuple(_config("health"))
 
 
 def close_graphs() -> None:

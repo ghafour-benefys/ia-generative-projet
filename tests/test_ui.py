@@ -420,3 +420,98 @@ def test_journal_sans_duree_n_affiche_pas_de_tiret_final(api_client):
     at, _ = _journal(api_client, "approve")
     assert not [e.label for e in at.expander if e.label.endswith("— —")]
     assert any(e.label.endswith(" ms") or e.label.endswith(" s") for e in at.expander)
+
+
+# --- défauts relevés pendant la vérification du 2026-12-24 -------------------------------------
+
+
+@pytest.fixture
+def navigateur(monkeypatch):
+    """Le menu renvoie le libellé que le navigateur a gardé, même si le compteur a changé depuis.
+
+    `AppTest` recalcule ce libellé à chaque envoi ; un vrai navigateur ne le fait pas.
+    """
+    from streamlit.testing.v1 import element_tree
+
+    gardes, etat = {}, element_tree.Radio._widget_state
+
+    def envoye(radio):
+        ws = etat.fget(radio)
+        if not isinstance(radio._value, element_tree.InitialValue):
+            gardes[radio.id] = ws.string_value
+        elif radio.proto.set_value:
+            gardes[radio.id] = radio.proto.raw_value
+        ws.string_value = gardes.setdefault(radio.id, ws.string_value)
+        return ws
+
+    monkeypatch.setattr(element_tree.Radio, "_widget_state", property(envoye))
+
+
+def _clic(at, cle):
+    next(b for b in at.button if b.key == cle).click().run()
+
+
+def test_deux_decisions_de_suite_restent_sur_validations(api_client, navigateur):
+    """Le libellé du menu change avec le compteur : la page et le clic suivant doivent survivre."""
+    for _ in range(3):
+        api_client.post("/requests", json={"message": CONTACT})
+    premiere, deuxieme, derniere = [a["id"] for a in api_client.get("/approvals").json()]
+    at = _run("Validations")
+    for approval_id in (premiere, deuxieme):
+        _clic(at, f"approval_{approval_id}_reject")
+        at.run()
+        assert not at.exception and at.header[0].value == "Validations"
+    decisions = {a["id"]: a["status"] for a in
+                 api_client.get("/approvals", params={"status": "all"}).json()}
+    assert decisions == {premiere: "rejected", deuxieme: "rejected", derniere: "pending"}
+
+
+def test_nouvelle_validation_pendant_la_lecture_ne_change_pas_de_page(api_client, navigateur):
+    api_client.post("/requests", json={"message": CONTACT})
+    at = _run("Validations")
+    api_client.post("/requests", json={"message": ENVOI})
+    premiere = api_client.get("/approvals").json()[0]["id"]
+    _clic(at, f"approval_{premiere}_reject")
+    at.run()
+    assert at.header[0].value == "Validations"
+    assert [a["id"] for a in api_client.get("/approvals").json()] == [premiere + 1]
+
+
+def test_changement_de_page_garde_quand_le_compteur_change(api_client, navigateur):
+    api_client.post("/requests", json={"message": CONTACT})
+    at = _run("Validations")
+    api_client.post("/requests", json={"message": ENVOI})
+    at.sidebar.radio[0].set_value("Journal").run()
+    assert at.header[0].value == "Journal"
+    at.sidebar.radio[0].set_value("Assistant").run()
+    assert at.header[0].value == "Assistant"
+
+
+def _en_cours(api_client):
+    from app.db.requests import create_request
+
+    at = _run()
+    _reprendre(at, create_request("Crée une tâche : appeler Atlas", "chat", "demo"))
+    assert not at.exception
+    return at
+
+
+def test_encadre_de_progression_sans_coche_pendant_le_travail(api_client, sans_relance):
+    assert _en_cours(api_client).status[0].state == "running"
+
+
+def test_attente_modele_charge_message_habituel(api_client, sans_relance):
+    legendes = [c.value for c in _en_cours(api_client).status[0].caption]
+    assert legendes == ["Le modèle tourne sur cette machine : comptez de quelques secondes à une minute."]
+
+
+def test_attente_modele_en_chargement_annoncee(api_client, sans_relance):
+    from app import llm
+
+    llm.begin_warmup()
+    try:
+        legendes = [c.value for c in _en_cours(api_client).status[0].caption]
+    finally:
+        llm.end_warmup()
+    assert len(legendes) == 1
+    assert "se charge" in legendes[0] and "dizaine de minutes" in legendes[0]

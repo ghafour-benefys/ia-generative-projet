@@ -181,3 +181,19 @@ def test_erreur_imprevue_libere_aussi_les_demandes(faux, monkeypatch):
     monkeypatch.setattr(warmup, "agent_prompts", lambda: 1 / 0)
     warmup.start_warmup().join(ATTENTE_S)
     assert not llm.is_warming_up()
+
+
+def test_health_loading_pendant_le_rechargement_par_une_demande(faux, monkeypatch):
+    """Modèle déchargé après 30 minutes : l'écran doit savoir qu'il se recharge."""
+    from app.main import _llm_status
+
+    vus, generer = [], faux._generate
+    monkeypatch.setattr(faux, "_generate",
+                        lambda *args: (vus.append(_llm_status()), generer(*args)))
+    _appel()
+    assert vus == ["loading"] and _llm_status() == "ok"
+    faux.charges.clear()
+    faux.pannes = [ConnectionError("refusé")]
+    with pytest.raises(llm.LLMUnavailableError):
+        _appel()
+    assert _llm_status() == "ok", "un chargement en échec ne doit pas rester affiché"

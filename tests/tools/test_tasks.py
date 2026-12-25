@@ -1,11 +1,12 @@
 """Tests des outils de tâches."""
 from datetime import date
 
+import pytest
 from sqlalchemy import select
 
 import app.tools  # noqa: F401
 from app.db.models import Task
-from app.tools.base import execute
+from app.tools.base import ToolError, execute
 from tests.tools.helpers import approve, audit_events, make_request
 
 
@@ -29,11 +30,21 @@ def test_tasks_list_filtre(db):
 
 def test_tasks_update(db):
     task_id = execute("tasks.create", {"title": "A"}, db)["task_id"]
-    result = execute("tasks.update", {"task_id": task_id,
-                                      "fields": {"status": "termine", "due_date": "2027-01-05"}}, db)
+    request_id = make_request(db)
+    args = {"task_id": task_id, "fields": {"status": "termine", "due_date": "2027-01-05"}}
+    approve(db, request_id, 2, "tasks.update", args)
+    result = execute("tasks.update", args, db, request_id=request_id, step_id=2)
     assert result["before"]["status"] == "a_faire" and result["after"]["status"] == "termine"
     assert db.get(Task, task_id).due_date == date(2027, 1, 5)
     assert ("tool:tasks.update", "tool_called") in audit_events(db)
+
+
+def test_tasks_update_sans_approbation_refuse(db):
+    task_id = execute("tasks.create", {"title": "A"}, db)["task_id"]
+    with pytest.raises(ToolError):
+        execute("tasks.update", {"task_id": task_id, "fields": {"status": "termine"}}, db,
+                request_id=make_request(db), step_id=2)
+    assert db.get(Task, task_id).status == "a_faire"
 
 
 def test_tasks_delete_avec_approbation(db):

@@ -2,6 +2,7 @@
 import app.tools  # noqa: F401
 from app.agents.risk_gate import assign_risks, fail_plan, risk_gate_node
 from app.schemas import Plan, Risk, Step
+from app.tools.base import REGISTRY
 
 
 def _plan(*steps):
@@ -26,7 +27,12 @@ def test_email_vers_domaine_externe_risque_eleve():
     assert [step.risk for step in plan.steps] == [Risk.MEDIUM, Risk.HIGH]
 
 
-def test_plus_de_cinq_modifications_risque_eleve():
+def test_plus_de_cinq_modifications_risque_eleve(monkeypatch):
+    """La règle de masse reste vérifiée seule : ici, l'outil est supposé de risque moyen."""
+    from app.agents import risk_gate
+    monkeypatch.setattr(risk_gate, "effective_risk", lambda tool, args: (
+        Risk.MEDIUM if tool == "tasks.update" else REGISTRY[tool].risk))
+
     def updates(count):
         return [Step(id=i, tool="tasks.update", args={"task_id": i, "fields": {"status": "termine"}})
                 for i in range(1, count + 1)]

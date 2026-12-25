@@ -105,6 +105,6 @@ register(Tool(name="tasks.create", description="Crée une tâche (title, assigne
 register(Tool(name="tasks.list", description="Liste les tâches, filtre optionnel assignee et status.",
               args_schema=TaskListArgs, risk=Risk.LOW, handler=list_tasks))
 register(Tool(name="tasks.update", description="Modifie une tâche (task_id, fields).",
-              args_schema=TaskUpdateArgs, risk=Risk.MEDIUM, handler=update_task))
+              args_schema=TaskUpdateArgs, risk=Risk.HIGH, handler=update_task))
 register(Tool(name="tasks.delete", description="Supprime une tâche (task_id).",
               args_schema=TaskDeleteArgs, risk=Risk.HIGH, handler=delete_task))
