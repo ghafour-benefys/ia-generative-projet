@@ -610,6 +610,10 @@ Ce que le candidat 3 change, message par message :
 surtout sur le 3B. Le prompt du dépôt est resté le prompt actuel. Les scénarios de démonstration passent 5 sur 5,
 trois fois sur trois, avec l'un comme avec l'autre (section 10.5).
 
+**Décision du 2026-12-25 : le prompt actuel est gardé** (DECISIONS 137). La condition fixée avant la mesure, « au
+moins aussi bien sur les deux modèles », n'est pas remplie à cause des questions posées à tort, et le gain mesuré
+tient à un seul passage par modèle hors conditions propres.
+
 ### 10.2 Appels du 3B au-delà de 120 secondes : cause trouvée et corrigée
 
 Relevé appel par appel avec `scripts/trace_calls.py` (fichiers `trace_*.json`) :

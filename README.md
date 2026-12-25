@@ -304,7 +304,8 @@ questions posées à tort) ; il n'est pas appliqué, le choix est décrit dans
 [docs/RAPPORT.md](docs/RAPPORT.md), section 4.7. Détail et limites :
 [docs/COMPARAISON_MODELES.md](docs/COMPARAISON_MODELES.md) (sections 9 et 10) et
 [docs/SECURITE.md](docs/SECURITE.md). L'évaluation finale sur des messages jamais vus
-(`eval/test_final.jsonl`, écrit par l'équipe) reste à faire.
+(`eval/test_final.jsonl`, écrit par l'agent de code à la demande de l'équipe le 2026-12-25, annotations non
+relues par l'équipe) reste à lancer.
 
 Avec le LLM simulé, sur `eval/dataset.jsonl` : intention 79/80, F1 97,4 %, plan 59/59. Ces chiffres mesurent des
 règles par mots-clés écrites en même temps que le jeu de données : ils prouvent que l'évaluation tourne, **pas**

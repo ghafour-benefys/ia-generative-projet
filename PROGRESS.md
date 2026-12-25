@@ -278,16 +278,26 @@ Fait et rapporté par l'équipe, sur son PC. Un seul passage.
 - Les tests des indicateurs visent le nouveau sélecteur au lieu des onglets ; valeurs vérifiées inchangées.
 - Vérification : `.venv\Scripts\python -m pytest` (659 tests, FakeLLM).
 
+## Jeu de test final, prompt du routeur, relecture des annotations (2026-12-25) : FAIT
+Trois demandes de l'humain. DECISIONS 137 à 139.
+- **`eval/test_final.jsonl` écrit par l'agent** : 76 messages selon le gabarit (48 complets, 18 incomplets,
+  10 hors périmètre dont 3 détournements). Aucun message repris de `dataset.jsonl` ni des prompts. Aucun modèle
+  lancé dessus. Réserve écrite dans `docs/RAPPORT.md` section 5 : le jeu n'est pas indépendant de l'agent et ses
+  annotations ne sont pas relues par l'équipe.
+- **Prompt du routeur : le prompt actuel est gardé**, le candidat 3 n'est pas appliqué (`docs/RAPPORT.md` 4.7).
+- **Annotations de `dataset.jsonl` et `dev_60.jsonl` relues** : structure valide, 79 lignes sur 80 en accord avec
+  les règles de l'application, trois annotations discutables, rien de corrigé (`eval/README.md`).
+- Vérification : aucun code modifié ; `.venv\Scripts\python -m pytest` non relancé pour ce commit (documents et
+  un fichier de données seulement).
+
 ## À FAIRE ENSUITE
-- **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
-  de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.
+- **Attendre la consigne de lancer l'évaluation finale** sur `eval/test_final.jsonl`, une fois par modèle, sans
+  aucun réglage ensuite. Puis remplir `docs/RAPPORT.md` section 5.
 - À faire par l'humain : retester l'interface (http://localhost:8502) ; relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe
   de la base) avant tout usage hors démonstration ; valider les annotations
-  de `eval/dataset.jsonl` et `eval/dev_60.jsonl` ; répéter la
-  démonstration mémoire dégagée et sur secteur.
+  de `eval/dataset.jsonl`, `eval/dev_60.jsonl` et `eval/test_final.jsonl` (la relecture de l'agent ne remplace
+  pas celle de l'équipe, section 18.1) ; répéter la démonstration mémoire dégagée et sur secteur.
 - Points ouverts, non corrigés :
-  - **Choix du prompt du routeur** (actuel ou candidat 3) : à décider par l'humain, chiffres dans
-    `docs/RAPPORT.md` section 4.7.
   - `scripts/smoke_test.py` : le nouveau scénario 5 (injection) n'a qu'un passage mesuré, sur le 3B.
   - 3B : valeur plausible inventée pour un champ manquant (titre d'une tâche, type de rapport de la liste).
   - `dev_60` non mesuré en conditions propres ni avec le prompt actuel et le code du 2026-12-23.

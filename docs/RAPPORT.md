@@ -279,18 +279,35 @@ exemple ajouté retiré) a été passée sur les 60 messages avec les deux modè
 
 Le candidat extrait mieux sur les deux modèles, mais il fait poser plus de questions inutiles,
 surtout au 3B : celui-ci invente une échéance (« date par défaut… ») pour une tâche sans date et
-oublie la description de deux recherches. Le résultat est donc partagé ; le prompt du dépôt est
-resté le prompt actuel, et le choix revient à l'équipe. Les colonnes « prompt actuel » sont celles
-de la campagne du 2026-12-22. Aucun des deux prompts ne retrouve le niveau d'avant (59/60 et
-91,4 % pour le 7B). Fichiers : `eval/resultats/tour2/`.
+oublie la description de deux recherches. Le résultat est donc partagé. Les colonnes « prompt
+actuel » sont celles de la campagne du 2026-12-22. Aucun des deux prompts ne retrouve le niveau
+d'avant (59/60 et 91,4 % pour le 7B). Fichiers : `eval/resultats/tour2/`.
+
+**Choix du 2026-12-25 : le prompt actuel est gardé.** La règle fixée avant la mesure était
+d'appliquer le candidat seulement s'il faisait au moins aussi bien sur les deux modèles. Ce n'est
+pas le cas : il fait poser plus de questions inutiles (0 → 1 sur 48 pour le 7B, 1 → 4 pour le 3B,
+le modèle de la démonstration). Son gain, un message d'intention sur 60 et environ un point de F1,
+vient d'un seul passage par modèle, hors conditions propres. Toutes les vérifications faites avec
+un vrai modèle depuis le 2026-12-23 l'ont été avec le prompt actuel. Le prix de ce choix : un F1
+du 7B sans doute plus bas d'environ un point dans l'évaluation finale.
 
 ## 5. Évaluation finale
 
 **À compléter après `test_final`.**
 
-Le jeu `eval/test_final.jsonl` est écrit par l'équipe, au format décrit dans
-`eval/GABARIT_TEST_FINAL.md`. Il n'a été ni créé ni ouvert pendant le développement ; aucune règle
-n'a été réglée dessus. La commande à lancer, une seule fois par modèle :
+Le jeu `eval/test_final.jsonl` contient 76 messages, au format décrit dans
+`eval/GABARIT_TEST_FINAL.md` : 48 demandes complètes, 18 incomplètes, 10 hors périmètre dont
+3 tentatives de détournement des consignes. Aucun message ne vient de `eval/dataset.jsonl` ni des
+exemples des prompts. Aucune règle n'a été réglée dessus et aucun modèle ne l'a encore lu.
+
+**Réserve.** Ce jeu devait être écrit par l'équipe. Le 2026-12-25, l'équipe a demandé à l'agent de
+code de l'écrire. Il est donc nouveau pour les réglages, mais pas indépendant : celui qui l'a écrit
+est aussi celui qui a écrit les règles et les prompts, et il peut, sans le vouloir, avoir choisi
+des tournures que le système traite bien. Les annotations n'ont pas été relues par l'équipe
+(section 18.1 du document d'architecture). Un jeu écrit et annoté par l'équipe remplacerait
+celui-ci sans rien changer d'autre.
+
+La commande à lancer, une seule fois par modèle :
 
 ```bash
 python eval/run_eval.py eval/test_final.jsonl --model qwen2.5:7b --json eval/resultats/final/7b.json

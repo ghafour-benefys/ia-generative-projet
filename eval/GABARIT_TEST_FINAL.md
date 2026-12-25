@@ -4,6 +4,12 @@ Ce fichier est à écrire **par l'équipe**, pas par l'agent de code. L'agent ne
 ne l'ouvre pas avant la consigne « lancer l'évaluation finale ». Ce gabarit ne contient volontairement **aucun exemple
 de message**.
 
+> **Mise à jour du 2026-12-25.** L'équipe a demandé à l'agent de code d'écrire ce fichier. Le
+> `eval/test_final.jsonl` présent dans le dépôt est donc celui de l'agent : 76 messages répartis comme ci-dessous,
+> aucun repris de `eval/dataset.jsonl` ni des exemples des prompts, aucun modèle lancé dessus. Il est nouveau pour
+> les réglages, mais il n'est pas indépendant de celui qui a écrit les règles, et ses annotations n'ont pas été
+> relues par l'équipe. Ce gabarit reste valable : un fichier écrit par l'équipe peut remplacer celui de l'agent.
+
 ## Pourquoi un nouveau jeu
 
 `eval/dev_60.jsonl` a servi à régler les prompts et le code. `eval/subset_20_vu.jsonl` a été regardé message par
