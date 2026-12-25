@@ -16,6 +16,7 @@ from app.api.approvals import ACTIONS as SENSITIVE_ACTIONS
 from app.api.approvals import changed_fields, describe
 from app.db.models import Approval, AuditLog, Request
 from app.graph import get_state_values
+from app.tools.email import unfilled_note
 
 FINAL_STATUSES = ("done", "rejected", "failed")
 UNSETTLED = ("pending", "approved")
@@ -34,7 +35,7 @@ STAGES = (("analyse", "Analyse de la demande"), ("plan", "Préparation du plan")
           ("execution", "Exécution"), ("reponse", "Rédaction de la réponse"))
 QUESTION_STAGE = "Préparation d'une question"
 NOTICE_EVENTS = ("plan_step_dropped", "invented_value_rejected", "invalid_value_rejected",
-                 "plan_date_corrected", "plan_id_corrected", "contact_resolved")
+                 "plan_date_corrected", "plan_id_corrected", "email_signature_removed", "contact_resolved")
 ANSWER_NOTICES = ("etape_retiree", "contact_retenu")
 MAX_LISTED = 10
 
@@ -159,7 +160,7 @@ def _email_drafted(result: dict, step: dict, steps: list[dict]) -> str:
     """Confirmation d'un brouillon enregistré."""
     not_sent = "" if _sent_after(step, steps) else " Il n'a pas été envoyé."
     return (f"Brouillon n° {result['draft_id']} enregistré pour {result['to']}, "
-            f"objet « {result['subject']} ».{not_sent}")
+            f"objet « {result['subject']} ».{not_sent}{unfilled_note(result)}")
 
 
 def _email_sent(result: dict, step: dict, steps: list[dict]) -> str:
@@ -279,6 +280,9 @@ def notice(event: str, payload: dict) -> dict:
         return {"kind": "identifiant_corrige", "text": (
             f"Identifiant imposé par le code : {payload['arg']} de l'étape {payload['step_id']}, "
             f"{payload['from'] or 'absent'} → {payload['to']}.")}
+    if event == "email_signature_removed":
+        return {"kind": "signature_retiree", "text": (
+            f"Signature vide retirée de l'email par le code : {', '.join(payload['removed'])}.")}
     company = f" ({payload['company']})" if payload.get("company") else ""
     return {"kind": "contact_retenu", "text": (
         f"Destinataire retenu d'après le CRM : {payload['name']}{company}, {payload['email']}.")}

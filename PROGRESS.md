@@ -245,9 +245,16 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 
 ## Rapport des ventes (2026-12-25) : FAIT, branche `agent/rapport-ventes`
 - Défaut 6 de `docs/TEST_DOCKER_VRAI_MODELE.md` (section 10) : un contact créé n'est plus compté comme modifié, et le
-  rapport dit qu'il ne contient aucun chiffre de vente. DECISIONS 134. Restent les défauts 4 et 5.
+  rapport dit qu'il ne contient aucun chiffre de vente. DECISIONS 134. Reste le défaut 5 (le 4 est traité ci-dessous).
 - Vérifié avec le LLM simulé seulement. Aucun prompt ni test existant modifié.
 - Vérification : `.venv\Scripts\python -m pytest` (628 tests, FakeLLM).
+
+## Champs vides dans les emails (2026-12-25) : FAIT, branche `agent/champs-email`
+- Défaut 4 de `docs/TEST_DOCKER_VRAI_MODELE.md` : signature vide retirée avant la validation, envoi refusé s'il reste
+  un champ à compléter, brouillon incomplet signalé. DECISIONS 135. Les phrases maladroites ne sont pas détectées.
+- Rejoué sur les 14 corps d'emails des vrais modèles gardés dans `eval/` : 10 signatures vides, 10 retirées.
+  Pas de nouvel essai avec un vrai modèle. Aucun prompt ni test existant modifié.
+- Vérification : `.venv\Scripts\python -m pytest` (656 tests, FakeLLM).
 
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne

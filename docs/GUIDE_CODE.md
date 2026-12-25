@@ -82,6 +82,11 @@ validateur signerait du nom d'un autre, puis validerait sa propre demande.
 
 ## Le graphe et ses agents
 
+### `app/placeholders.py`
+Repère les champs laissés vides par le modèle dans un email (« [Votre Nom] », « [date] ») et retire la
+signature vide en fin de texte. Pourquoi : le modèle signe « [Votre Nom] » malgré la consigne ; le code retire
+ce qui est sans risque, et refuse l'envoi du reste. « [URGENT] » ou « [1] » ne sont pas des champs.
+
 ### `app/graph.py`
 Assemble le graphe LangGraph : les nœuds (routeur, clarificateur, planificateur, garde de risque,
 validation, répartiteur, quatre agents métier, synthèse) et les arêtes qui les relient. Il crée le
@@ -204,6 +209,7 @@ et après, que le validateur voit à l'écran. La recherche accepte « societe:N
 ### `app/tools/email.py`
 Enregistrer un brouillon et « envoyer » un email. L'envoi est **simulé** : le brouillon passe au
 statut « envoye », rien ne quitte la machine. Un brouillon vers une adresse externe est à risque élevé.
+Un email qui contient encore un champ à compléter n'est pas envoyé, même approuvé.
 
 ### `app/tools/reports.py`
 Produit un rapport Markdown (ventes, tâches, activité) sur une période, à partir de comptages faits

@@ -25,6 +25,7 @@ EVENT_LABELS = {
     "contact_resolved": "Destinataire retenu d'après le CRM",
     "plan_step_dropped": "Étape retirée du plan", "plan_date_corrected": "Date imposée par le code",
     "plan_id_corrected": "Identifiant imposé par le code",
+    "email_signature_removed": "Signature vide retirée de l'email",
 }
 DECISIONS = {"approved": ("Approbation", "approbation"),
              "edited": ("Approbation après modification", "approbation"),

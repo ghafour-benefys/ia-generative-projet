@@ -14,6 +14,7 @@
 | En option (`ROLE_SEPARATION=true`), un validateur ne peut pas valider sa propre demande ; l'auteur vient du jeton | `app/auth.py`, `app/api/approvals.py`, `app/api/requests.py` | `tests/test_separation_roles.py` |
 | Une adresse, un client ou un numéro inventés par le modèle sont effacés | `app/agents/grounding.py` | `tests/agents/` |
 | Une étape répétée à l'identique n'est exécutée qu'une fois ; un filtre de statut inventé est retiré d'une liste de tâches | `app/agents/plan_policy.py`, `app/agents/grounding.py` | `tests/agents/test_plan_repetitions.py` |
+| Un email qui contient un champ à compléter (« [Nom du client] ») n'est pas envoyé ; une signature vide (« [Votre Nom] ») est retirée avant la validation | `app/placeholders.py`, `app/agents/planner.py`, `app/tools/email.py` | `tests/test_champs_email.py` |
 | Le journal d'audit est en insertion seule : aucune route de modification, et toute modification d'une ligne est refusée | `app/api/audit.py`, `app/db/models.py` | `tests/test_security.py` |
 
 Ces tests utilisent un modèle simulé auquel on fait jouer le pire cas : il « obéit » à l'attaque.
@@ -143,7 +144,8 @@ plan, aucun outil.
   qu'annonce le système tiers ou l'expéditeur, sans lien avec un jeton ; un validateur qui passe par ces canaux
   n'est pas reconnu. Une personne qui détient deux jetons n'est pas détectée non plus.
 - **Le contenu d'un rapport ou d'un email rédigé par le modèle n'est pas filtré** : il peut contenir
-  une phrase maladroite. Les chiffres du rapport, eux, viennent du code.
+  une phrase maladroite. Seuls les champs à compléter entre crochets sont détectés, d'après une liste de mots
+  (nom, date, votre…). Les chiffres du rapport, eux, viennent du code.
 
 ## 4. Secrets et fichier `.env`
 

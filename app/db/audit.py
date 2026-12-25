@@ -13,7 +13,7 @@ EVENTS = frozenset({
     "llm_call", "llm_retry", "plan_created", "approval_requested",
     "approval_decided", "tool_called", "tool_failed", "answer_sent", "invented_value_rejected",
     "invalid_value_rejected", "contact_resolved", "plan_step_dropped", "plan_date_corrected",
-    "plan_id_corrected",
+    "plan_id_corrected", "email_signature_removed",
 })
 
 _logger = logging.getLogger("agent.audit")

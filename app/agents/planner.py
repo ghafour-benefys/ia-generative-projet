@@ -11,6 +11,7 @@ from app.agents.grounding import (clean_task_filters, designated_number, plan_gr
 from app.agents.plan_policy import (MAX_STEPS, REPEATED, drop_reason, enforce_policy,
                                     limits_error)
 from app.agents.workers import REF_RE
+from app.agents.workers.email_agent import clean_signature
 from app.db.audit import llm_logger, log_event
 from app.db.requests import update_request
 from app.db.session import session_scope
@@ -19,6 +20,7 @@ from app.prompts import format_history, load_prompt, wrap_context
 from app.schemas import Intent, IntentType, Plan, Step
 from app.state import AgentState
 from app.tools.base import REGISTRY
+from app.tools.email import unfilled_fields
 
 MAX_PLANNING_ATTEMPTS = 2
 AGENT_COMPLETED_ARGS = {"email.draft": {"subject", "body"}}
@@ -270,6 +272,34 @@ def _clean_filters(plan: Plan, state: AgentState) -> Plan:
                                   db, state["request_id"])
 
 
+def _clean_signatures(plan: Plan, request_id: str) -> Plan:
+    """Plan dont les emails n'ont plus de signature vide (« [Votre Nom] ») ; chaque retrait est journalisé."""
+    steps = []
+    for step in plan.steps:
+        args, removed = clean_signature(step.args) if step.tool == "email.draft" else (step.args, [])
+        if removed:
+            _log_fix(request_id, "email_signature_removed", {"step_id": step.id, "removed": removed})
+        steps.append(step.model_copy(update={"args": args}))
+    return plan.model_copy(update={"steps": steps})
+
+
+def _is_sent(plan: Plan, step: Step) -> bool:
+    """Vrai si une étape du plan envoie ce brouillon."""
+    return any(other.tool == "email.send" and step.id in other.depends_on for other in plan.steps)
+
+
+def unfilled_email_error(plan: Plan) -> str | None:
+    """Anomalie si un email à envoyer contient un champ à compléter ; un simple brouillon est accepté."""
+    for step in plan.steps:
+        if step.tool != "email.draft" or not _is_sent(plan, step):
+            continue
+        fields = unfilled_fields(step.args.get("subject"), step.args.get("body"))
+        if fields:
+            return (f"étape {step.id} ({step.tool}) : champ à compléter dans l'email à envoyer "
+                    f"({', '.join(fields)})")
+    return None
+
+
 def planner_node(state: AgentState) -> dict:
     """Nœud du graphe : remplit `plan`, ou `error` si aucun plan valide n'est obtenu."""
     request_id, intent = state["request_id"], state["intent"]
@@ -277,10 +307,10 @@ def planner_node(state: AgentState) -> dict:
         plan, error, dropped = plan_with_retry(
             intent, state["raw_message"], state["history"],
             logger=llm_logger(request_id, "planner"),
-            check=lambda plan: _grounding_error(plan, state),
+            check=lambda plan: _grounding_error(plan, state) or unfilled_email_error(plan),
             on_date_fix=lambda correction: _log_fix(request_id, "plan_date_corrected", correction),
             on_id_fix=lambda correction: _log_fix(request_id, "plan_id_corrected", correction),
-            clean=lambda plan: _clean_filters(plan, state))
+            clean=lambda plan: _clean_signatures(_clean_filters(plan, state), request_id))
     except (LLMOutputError, LLMUnavailableError) as exc:
         plan, error, dropped = Plan(steps=[], summary=""), f"Planification impossible : {exc}", ()
     _log_dropped(request_id, intent, dropped)

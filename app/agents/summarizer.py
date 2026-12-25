@@ -12,6 +12,7 @@ from app.llm import TRUNCATED, UNAVAILABLE, LLMOutputError, LLMUnavailableError,
 from app.prompts import format_history, load_prompt, wrap_context
 from app.schemas import FinalAnswer, Intent, IntentType, Plan, Step
 from app.state import AgentState
+from app.tools.email import unfilled_note
 
 CAPABILITIES = ("Je sais créer des tâches, mettre à jour des enregistrements, préparer ou envoyer "
                 "des emails, générer des rapports et faire des recherches.")
@@ -55,7 +56,7 @@ def _done_sentence(step: Step) -> str | None:
         "crm.search": lambda: f"{result['count']} enregistrement(s) trouvé(s).",
         "crm.update": lambda: f"L'enregistrement n° {result['record_id']} a été mis à jour.",
         "email.draft": lambda: (f"Le brouillon de l'email pour {result['to']} a été enregistré "
-                                f"(n° {result['draft_id']}). Il n'a pas été envoyé."),
+                                f"(n° {result['draft_id']}). Il n'a pas été envoyé.{unfilled_note(result)}"),
         "reports.generate": lambda: (f"Le rapport n° {result['report_id']} a été généré "
                                      f"({result['file_path']})."),
     }

@@ -179,6 +179,7 @@ Durée : jusqu'à la réponse, ou jusqu'à la mise en attente de validation.
    « Analyse de la demande… » pendant le travail. Pendant le chargement, `/health` a deux fois mis plus de 5 s à répondre.
 4. **Texte des emails.** Brouillon avec « [Votre Nom] » non rempli et la phrase « une démonstration du produit notre
    société propose ». À relire avant d'approuver.
+   *Le champ non rempli est traité depuis le 2026-12-25 (DECISIONS 135) ; la phrase maladroite reste possible.*
 5. **Étapes inutiles du modèle.** La recherche de contacts affiche aussi « 0 tâche(s) trouvée(s). ».
 6. **Rapport des ventes.** Il ne contient aucun chiffre de vente. « Contacts mis à jour : 5 » compte aussi les contacts
    simplement créés ce mois-ci : aucun n'avait été modifié à ce moment-là. Les deux autres chiffres sont exacts.

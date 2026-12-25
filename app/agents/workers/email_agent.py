@@ -4,8 +4,9 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.agents.workers import ToolNotAllowedError, describe_tools, run_step
-from app.db.audit import llm_logger
+from app.db.audit import llm_logger, log_event
 from app.llm import LLMOutputError, LLMUnavailableError, call_structured
+from app.placeholders import find_placeholders, strip_signature
 from app.prompts import format_history, load_prompt, wrap_context
 from app.schemas import EmailContent, Plan, Risk, Step
 from app.state import AgentState
@@ -31,6 +32,15 @@ def write_email(state: AgentState, args: dict, db: Session) -> EmailContent:
                            logger=llm_logger(state["request_id"], "email_agent", db))
 
 
+def clean_signature(args: dict) -> tuple[dict, list[str]]:
+    """Arguments d'un brouillon sans sa signature vide, et la liste des champs retirés."""
+    body = args.get("body")
+    cleaned = strip_signature(body) if isinstance(body, str) else body
+    if cleaned == body:
+        return args, []
+    return {**args, "body": cleaned}, find_placeholders(body[len(cleaned):])
+
+
 def complete_draft(state: AgentState, step: Step, args: dict, db: Session) -> dict:
     """Complète un brouillon sans objet ou sans corps, hors action déjà validée."""
     if step.tool != "email.draft" or (args.get("subject") and args.get("body")):
@@ -42,8 +52,12 @@ def complete_draft(state: AgentState, step: Step, args: dict, db: Session) -> di
         content = write_email(state, args, db)
     except (LLMOutputError, LLMUnavailableError) as exc:
         raise ToolExecutionError(f"Rédaction de l'email impossible : {exc}") from exc
-    return {**args, "subject": args.get("subject") or content.subject,
-            "body": args.get("body") or content.body}
+    completed, removed = clean_signature({**args, "subject": args.get("subject") or content.subject,
+                                          "body": args.get("body") or content.body})
+    if removed:
+        log_event(db, state["request_id"], "email_agent", "email_signature_removed",
+                  {"step_id": step.id, "removed": removed})
+    return completed
 
 
 def email_agent_node(state: AgentState) -> dict:
