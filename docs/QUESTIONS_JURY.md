@@ -96,8 +96,10 @@ modèle, puis après les contrôles du code, parce que c'est la seconde que voit
 **14. Vos chiffres ne sont-ils pas flatteurs, puisque vous avez réglé le système dessus ?**
 C'est le risque, et nous l'avons traité ainsi : les règles sont mises au point sur `dev_60`
 seulement. Le premier jeu de test de 20 messages a été regardé en détail, il est donc marqué « vu »
-et ne compte plus. L'évaluation finale se fait sur un jeu écrit par l'équipe, que le développement
-n'a jamais ouvert.
+et ne compte plus. L'évaluation finale se fait sur un nouveau jeu de 76 messages, dont aucun n'a servi
+aux réglages. Limite assumée : ce jeu a été écrit par l'agent de code, à notre demande. Il est donc
+nouveau, mais pas indépendant de celui qui a écrit les règles, et ses annotations n'ont pas encore été
+relues par l'équipe.
 → `eval/GABARIT_TEST_FINAL.md`, `docs/RAPPORT.md` (section « Évaluation finale »)
 
 **15. Pourquoi deux modèles, et lequel avez-vous retenu ?**
