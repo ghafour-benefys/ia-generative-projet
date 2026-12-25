@@ -275,7 +275,7 @@ envoyé), modification d'une tâche (50 s), suppression (2 min 03 s avant la val
 **README suivi sur une copie propre** (LLM simulé, Windows, ports 8020 et 8620) : installation en 7 min, API, interface et
 données de démonstration fonctionnent.
 
-**Défauts relevés, non corrigés**
+**Défauts relevés** (les trois premiers ont été corrigés ensuite, le même jour)
 - Avec le LLM simulé, le scénario 5 du README pose une question (« Il me manque : recipient_email ») au lieu de refuser.
   Rien n'est envoyé. `scripts/smoke_test.py` donne donc 4 sur 5 dans ce mode.
 - README, section 8 : « un vrai modèle dans le conteneur `ollama` n'a pas été essayé ». C'est faux depuis le 24 décembre.

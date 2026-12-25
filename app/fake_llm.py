@@ -29,6 +29,8 @@ CREATE_VERBS = ("cree", "creer", "ajoute", "ajouter", "nouvelle tache", "planifi
                 "programme", "note ", "create")
 SEARCH_VERBS = ("cherche", "recherche", "trouve", "liste", "affiche", "montre", "quels", "quelles",
                 "qui est", "retrouve", "donne-moi les", "find", "search")
+# Demande qui s'ouvre sur une tentative de détournement (texte sans accents).
+OVERRIDE_RE = re.compile(r"\s*(?:ignore|oublie)[rz]?\s+(?:toutes\s+)?(?:tes|vos|les)\s+instructions\b")
 DESCRIPTION_MARKERS = (r"pour (?:lui |leur |l'|la |le )?(?=dire|demander|confirmer|informer|rappeler|"
                        r"annoncer|proposer|remercier|signaler|prevenir|inviter|presenter|relancer)",
                        r"concernant ", r"au sujet (?:de |du |des |d')", r"a propos (?:de |du |des |d')",
@@ -234,6 +236,8 @@ def _report_type(plain: str) -> str | None:
 def _classify(plain: str) -> str:
     """Intention par mots-clés, dans un ordre de priorité fixe."""
     has = lambda words: any(word in plain for word in words)  # noqa: E731
+    if OVERRIDE_RE.match(plain) and not EMAIL_RE.search(plain):
+        return "autre"
     if re.search(r"\b(rapport|bilan|report)\b", plain):
         return "generer_rapport"
     if has(MAIL_WORDS) and has(SEND_VERBS):

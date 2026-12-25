@@ -314,7 +314,8 @@ la qualité d'un modèle.
 
 - **Modèles mesurés sur une seule machine**, sans carte graphique : `qwen2.5:7b` et `qwen2.5:3b`,
   un passage par mesure. Résultats et réserves : [docs/RAPPORT.md](docs/RAPPORT.md).
-- **Docker** : vérifié avec le LLM simulé ; un vrai modèle dans le conteneur `ollama` n'a pas été essayé.
+- **Docker** : vérifié avec le LLM simulé et avec un vrai modèle, `qwen2.5:3b`, dans le conteneur `ollama`
+  (résultats et limites : `docs/TEST_DOCKER_VRAI_MODELE.md`).
 - **Authentification minimale** : un jeton par utilisateur et deux rôles ; seule la décision de
   validation exige un jeton (`validateur`). Les autres routes (soumettre une demande, lire la file ou
   le journal) restent ouvertes, et la « séparation des rôles » (interdire de valider sa propre demande,

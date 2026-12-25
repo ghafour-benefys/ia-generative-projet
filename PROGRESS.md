@@ -4,7 +4,8 @@
 
 **Étapes terminées : 1, 2, 3, 4, 5, 6, 7, 8 (toutes). Étapes non terminées : aucune.**
 
-**Tests : 192 tests, 192 réussis, 0 échec** (dernière exécution réelle : `.venv/Scripts/python -m pytest`, environ 35 s).
+**Tests : 590 tests, 590 réussis, 0 échec** (mesuré le 2026-12-25 avec `.venv/Scripts/python -m pytest`, environ 4 min ;
+192 tests à la fin de la session du 2026-12-19).
 Tous utilisent le FakeLLM et SQLite ; aucun LLM, aucun email, aucun service externe n'a été appelé.
 
 Vérifications faites en plus des tests :
@@ -226,7 +227,7 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 - Panne après une mise en veille : connexion à la base refaite automatiquement, `/health` corrigé. DECISIONS 129,
   section 12 du même document. La vraie mise en veille n'a pas été testée.
 - `docs/ARCHITECTURE.md` (section 9.2) mis à jour ; seul le PDF d'origine dit encore « moyen » pour `tasks.update`.
-- Vérification : `.venv\Scripts\python -m pytest` (588 tests, FakeLLM).
+- Vérification : `.venv\Scripts\python -m pytest` (590 tests, FakeLLM).
 
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
