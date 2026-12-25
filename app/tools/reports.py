@@ -16,9 +16,13 @@ from app.tools.base import Tool, register
 
 REPORT_TYPES = ("ventes", "taches", "activite")
 
+NOTES = {"ventes": "Ce rapport mesure l'activité commerciale : contacts et emails. L'application "
+                   "n'enregistre aucune vente (ni commande, ni montant)."}
+
 TEMPLATE = Template(
     "# Rapport {{ report_type }}\n\n"
     "Période : du {{ start }} au {{ end }}\n\n"
+    "{% if note %}{{ note }}\n\n{% endif %}"
     "{% if commentary %}{{ commentary }}\n\n{% endif %}"
     "| Indicateur | Valeur |\n|---|---|\n"
     "{% for label, value in rows %}| {{ label }} | {{ value }} |\n{% endfor %}"
@@ -53,6 +57,18 @@ def _count(db: Session, column, *conditions) -> int:
     return db.scalar(select(func.count(column)).where(*conditions)) or 0
 
 
+def _modified_contacts(db: Session, start: datetime, end: datetime) -> int:
+    """Contacts réellement modifiés pendant la période, d'après le journal d'audit.
+
+    `Contact.updated_at` ne convient pas : il est rempli dès la création et ne garde que la dernière date.
+    """
+    payloads = db.scalars(select(AuditLog.payload).where(
+        AuditLog.event == "tool_called", AuditLog.actor == "tool:crm.update",
+        AuditLog.ts.between(start, end)))
+    results = [payload["result"] for payload in payloads]
+    return len({r["record_id"] for r in results if r["before"] != r["after"]})
+
+
 def _rows(args: ReportArgs, db: Session) -> list[tuple[str, int]]:
     """Agrège les indicateurs du rapport demandé."""
     start, end = _bounds(args)
@@ -62,8 +78,8 @@ def _rows(args: ReportArgs, db: Session) -> list[tuple[str, int]]:
                 ("Tâches à faire", _count(db, Task.id, created, Task.status == "a_faire")),
                 ("Tâches terminées", _count(db, Task.id, created, Task.status == "termine"))]
     if args.report_type == "ventes":
-        return [("Contacts actifs", _count(db, Contact.id, Contact.status == "actif")),
-                ("Contacts mis à jour", _count(db, Contact.id, Contact.updated_at.between(start, end))),
+        return [("Contacts actifs (à ce jour)", _count(db, Contact.id, Contact.status == "actif")),
+                ("Contacts modifiés", _modified_contacts(db, start, end)),
                 ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end)))]
     return [("Tâches créées", _count(db, Task.id, created)),
             ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end))),
@@ -75,7 +91,7 @@ def generate_report(args: ReportArgs, db: Session) -> dict:
     """Produit le rapport, l'enregistre en base et dans un fichier Markdown."""
     content = TEMPLATE.render(report_type=args.report_type, start=args.period_start.isoformat(),
                               end=args.period_end.isoformat(), rows=_rows(args, db),
-                              commentary=args.commentary)
+                              commentary=args.commentary, note=NOTES.get(args.report_type))
     report = Report(report_type=args.report_type, period_start=args.period_start,
                     period_end=args.period_end, content_md=content,
                     request_id=db.info.get("request_id"))

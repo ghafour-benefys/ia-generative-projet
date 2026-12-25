@@ -182,6 +182,7 @@ Durée : jusqu'à la réponse, ou jusqu'à la mise en attente de validation.
 5. **Étapes inutiles du modèle.** La recherche de contacts affiche aussi « 0 tâche(s) trouvée(s). ».
 6. **Rapport des ventes.** Il ne contient aucun chiffre de vente. « Contacts mis à jour : 5 » compte aussi les contacts
    simplement créés ce mois-ci : aucun n'avait été modifié à ce moment-là. Les deux autres chiffres sont exacts.
+   *Corrigé le 2026-12-25 (DECISIONS 134), vérifié avec le modèle simulé seulement.*
 
 ### Contrôle dans PostgreSQL
 - Dix exécutions d'outils sensibles ou d'email depuis le début : toutes liées à une demande validée par `karim`.

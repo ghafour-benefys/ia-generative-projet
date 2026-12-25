@@ -243,6 +243,12 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 - Vérifié avec le LLM simulé : tests et API réelle (SQLite). Aucun test existant modifié.
 - Vérification : `.venv\Scripts\python -m pytest` (623 tests, FakeLLM).
 
+## Rapport des ventes (2026-12-25) : FAIT, branche `agent/rapport-ventes`
+- Défaut 6 de `docs/TEST_DOCKER_VRAI_MODELE.md` (section 10) : un contact créé n'est plus compté comme modifié, et le
+  rapport dit qu'il ne contient aucun chiffre de vente. DECISIONS 134. Restent les défauts 4 et 5.
+- Vérifié avec le LLM simulé seulement. Aucun prompt ni test existant modifié.
+- Vérification : `.venv\Scripts\python -m pytest` (628 tests, FakeLLM).
+
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne
   de lancer l'évaluation finale. Ne pas le créer, ne pas l'ouvrir avant. Puis remplir `docs/RAPPORT.md` section 5.

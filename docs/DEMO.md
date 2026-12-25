@@ -162,7 +162,8 @@ du 2026-11-01 au 2026-11-30
   et la ligne `Informations manquantes : period_start, period_end`.
 - Après la réponse : progression « Analyse de la demande », « Préparation du plan », « Exécution », puis
   `Rapport n° 1 généré : ventes, du 2026-11-01 au 2026-11-30 (data\reports\rapport_1_ventes.md).`
-  Le contenu du rapport se déplie sous l'étape, dans le bloc Raisonnement.
+  Le contenu du rapport se déplie sous l'étape, dans le bloc Raisonnement. Il précise que l'application
+  n'enregistre aucune vente : il compte les contacts actifs, les contacts modifiés et les emails envoyés.
 
 **À dire** : c'est le code, pas le modèle, qui constate que la période manque (la ligne « Informations
 manquantes » le montre). L'agent pose une question à la fois, trois au plus, puis abandonne proprement.
