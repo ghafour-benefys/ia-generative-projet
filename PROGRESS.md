@@ -231,7 +231,7 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 
 ## Indicateurs tirés du journal (2026-12-25) : FAIT, branche `agent/indicateurs`
 - Section 17 du document : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de
-  refus et d'échec des outils (`app/indicators.py`, `GET /indicators`, onglet « Indicateurs » de la page Journal).
+  refus et d'échec des outils (`app/indicators.py`, `GET /indicators`, vue « Indicateurs » de la page Journal).
   DECISIONS 131 et 132. Aucun agent, prompt, outil ni règle de risque modifié ; aucun test existant modifié.
 - Vérifié avec le LLM simulé : API réelle sur PostgreSQL 16 (chiffres identiques au journal), écran sur SQLite.
   Non vérifié : avec un vrai modèle.
@@ -255,6 +255,28 @@ filtre inventé, (4) vérifier avec le vrai 3B, (5) documents. DECISIONS 122 à 
 - Rejoué sur les 14 corps d'emails des vrais modèles gardés dans `eval/` : 10 signatures vides, 10 retirées.
   Pas de nouvel essai avec un vrai modèle. Aucun prompt ni test existant modifié.
 - Vérification : `.venv\Scripts\python -m pytest` (656 tests, FakeLLM).
+
+## Essai avec le vrai modèle (2026-12-25, vers 21 h 15, `qwen2.5:3b`, commit `d33305c`)
+Fait et rapporté par l'équipe, sur son PC. Un seul passage.
+- `scripts/smoke_test.py` : 5/5 scénarios réussis (26,8 s ; 60,7 s ; 44,1 s ; 22,0 s ; 13,2 s). 13 appels au modèle,
+  médiane 8,8 s, maximum 16,9 s, aucune relance. Mise en mémoire du modèle : 37,3 s.
+- **Confirmé avec le vrai modèle**, dans l'interface : la vue Indicateurs (chiffres égaux à un comptage SQL direct
+  d'`audit_log`) et le rapport des ventes (phrase « aucune vente » dans le fichier ; 8 contacts actifs, 0 modifié,
+  3 emails envoyés). La réponse du chat ne reprend pas cette phrase : elle n'est que dans le rapport.
+- **Non confirmé avec le vrai modèle** : le retrait de la signature vide. Le modèle n'en a écrit aucune (0 événement
+  `email_signature_removed`), donc ce code n'a pas été exécuté ; seuls les tests avec le LLM simulé le couvrent.
+- **Non essayé avec le vrai modèle** : autre champ vide dans un email (replanification, refus d'envoi, « À compléter
+  avant envoi »), séparation des rôles (`ROLE_SEPARATION` non activée), relance du modèle, échec d'un outil,
+  validation expirée ou modifiée.
+- pytest sur ce PC : 655 réussis, 1 échec par dépassement de 3 s (voir ci-dessous), réussi 4 fois sur 4 ensuite.
+
+## Clic perdu dans le Journal et test trop court (2026-12-25) : FAIT, branche `agent/onglet-journal`
+- Cliquer « Indicateurs » avant la fin du chargement ramenait à « Une demande ». Reproduit 5 fois sur 5 dans Chromium
+  avec une API ralentie ; après correction, le clic tient 5 fois sur 5. DECISIONS 136.
+- `test_adresse_par_defaut_de_l_api_en_ipv4` était le seul test d'interface limité aux 3 s par défaut de Streamlit : il
+  a maintenant 30 s, comme les autres. Vérification inchangée.
+- Les tests des indicateurs visent le nouveau sélecteur au lieu des onglets ; valeurs vérifiées inchangées.
+- Vérification : `.venv\Scripts\python -m pytest` (659 tests, FakeLLM).
 
 ## À FAIRE ENSUITE
 - **Attendre `eval/test_final.jsonl`** (écrit par l'équipe selon `eval/GABARIT_TEST_FINAL.md`) et la consigne

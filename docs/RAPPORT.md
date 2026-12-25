@@ -348,5 +348,5 @@ n'est faite après avoir vu les réponses message par message.
 3. Le branchement sur une messagerie et un CRM réels, derrière la même validation humaine.
 4. Un jeu d'évaluation plus grand, écrit par des utilisateurs, avec plusieurs passages par modèle.
 5. Le suivi des fils de discussion sur le canal email.
-6. Un suivi des indicateurs dans le temps : l'onglet « Indicateurs » de la page Journal donne aujourd'hui
+6. Un suivi des indicateurs dans le temps : la vue « Indicateurs » de la page Journal donne aujourd'hui
    une valeur unique pour tout le journal.

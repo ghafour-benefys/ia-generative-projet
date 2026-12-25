@@ -19,6 +19,6 @@ def test_adresse_par_defaut_de_l_api_en_ipv4(monkeypatch):
 
     monkeypatch.delenv("API_URL", raising=False)
     monkeypatch.setattr(httpx, "request", refuse)
-    at = AppTest.from_file(str(CONFIG.parent.parent / "ui" / "streamlit_app.py")).run()
+    at = AppTest.from_file(str(CONFIG.parent.parent / "ui" / "streamlit_app.py"), default_timeout=30).run()
     at.sidebar.radio[0].set_value("Validations").run()
     assert at.error[0].value.startswith("API injoignable (http://127.0.0.1:8000)")

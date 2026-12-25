@@ -511,19 +511,23 @@ def show_indicators() -> None:
 
 
 def page_journal() -> None:
-    """Page 3 : chronologie d'une demande et indicateurs, à partir du journal d'audit."""
+    """Page 3 : chronologie d'une demande et indicateurs, à partir du journal d'audit.
+
+    La vue est choisie par un bouton radio et non par `st.tabs` : le navigateur oubliait l'onglet choisi
+    si l'on cliquait avant la fin du chargement. L'identifiant saisi est réécrit à chaque passage, sinon
+    Streamlit l'effacerait pendant que l'autre vue est affichée.
+    """
     st.header("Journal")
-    one_request, all_requests = st.tabs(["Une demande", "Indicateurs"])
-    with one_request:
-        show_request_journal()
-    with all_requests:
-        show_indicators()
+    default = st.session_state.get("request_id") or ""
+    st.session_state.journal_request = st.session_state.get("journal_request", default)
+    view = st.radio("Vue du journal", list(JOURNAL_VIEWS), horizontal=True, key="journal_view",
+                    label_visibility="collapsed")
+    JOURNAL_VIEWS[view]()
 
 
 def show_request_journal() -> None:
     """Chronologie de la demande choisie."""
-    default = st.session_state.get("request_id") or ""
-    request_id = st.text_input("Identifiant de la demande", value=default)
+    request_id = st.text_input("Identifiant de la demande", key="journal_request")
     if not request_id:
         st.info("Saisissez l'identifiant d'une demande pour afficher sa chronologie.")
         return
@@ -538,11 +542,13 @@ def show_request_journal() -> None:
     show_timeline(events)
 
 
+JOURNAL_VIEWS = {"Une demande": show_request_journal, "Indicateurs": show_indicators}
 PAGES = {"Assistant": page_assistant, "Validations": page_validations, "Journal": page_journal}
 
 
 def keep_page(menu_key: str) -> None:
-    """Retient la page que l'utilisateur vient de choisir dans le menu."""
+    """Retient la page que l'utilisateur vient de choisir ; le Journal repartira de la dernière demande."""
+    st.session_state.pop("journal_request", None)
     st.session_state.page = st.session_state[menu_key]
 
 

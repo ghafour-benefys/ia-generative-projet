@@ -517,18 +517,29 @@ def test_attente_modele_en_chargement_annoncee(api_client, sans_relance):
     assert "se charge" in legendes[0] and "dizaine de minutes" in legendes[0]
 
 
-# --- onglet Indicateurs de la page Journal ----------------------------------------------------
+# --- vue Indicateurs de la page Journal ----------------------------------------------------
+
+def _choix(at):
+    """Sélecteur de vue de la page Journal."""
+    return next(radio for radio in at.main.radio if radio.label == "Vue du journal")
+
+
+def _vue(at, nom):
+    _choix(at).set_value(nom).run()
+    return at
+
 
 def _indicateurs(at):
     """Valeur affichée de chaque indicateur, par libellé."""
-    return {metric.label: metric.value for metric in at.tabs[1].metric}
+    return {metric.label: metric.value for metric in at.metric}
 
 
 def test_indicateurs_sans_aucune_demande(api_client):
     at = _run("Journal")
     assert not at.exception and not at.error
-    assert [tab.label for tab in at.tabs] == ["Une demande", "Indicateurs"]
-    assert "Aucune demande" in at.tabs[1].info[0].value and not at.tabs[1].metric
+    assert _choix(at).options == ["Une demande", "Indicateurs"]
+    _vue(at, "Indicateurs")
+    assert "Aucune demande" in at.info[0].value and not at.metric
 
 
 def test_indicateurs_affiches_avec_les_nombres_dont_ils_sont_tires(api_client):
@@ -538,17 +549,17 @@ def test_indicateurs_affiches_avec_les_nombres_dont_ils_sont_tires(api_client):
         approval_id = api_client.get("/approvals").json()[0]["id"]
         api_client.post(f"/approvals/{approval_id}/decision", headers=VALIDATEUR,
                         json={"decision": decision})
-    at = _run("Journal")
+    at = _vue(_run("Journal"), "Indicateurs")
     assert not at.exception and not at.error
     values = _indicateurs(at)
     assert values["Demandes"] == "3" and values["Taux de relance"] == "0,0 %"
     assert values["Taux d'approbation"] == "50,0 %" and values["Taux de refus"] == "50,0 %"
-    assert "1 sur 2 décision(s), dont 0 après modification" in [c.value for c in at.tabs[1].caption]
+    assert "1 sur 2 décision(s), dont 0 après modification" in [c.value for c in at.caption]
 
 
 def test_indicateur_sans_mesure_affiche_un_tiret(api_client):
     api_client.post("/requests", json={"message": "Crée une tâche : appeler Atlas"})
-    values = _indicateurs(_run("Journal"))
+    values = _indicateurs(_vue(_run("Journal"), "Indicateurs"))
     assert values["Taux d'approbation"] == "—" and values["Taux d'échec des outils"] == "0,0 %"
 
 
@@ -590,3 +601,30 @@ def test_separation_des_roles_reponse_a_une_question_envoyee_avec_le_jeton(api_c
     at.chat_input[0].set_value("Relancer Atlas").run()
     assert not at.exception and not at.error
     assert api_client.get(f"/requests/{at.session_state.request_id}").json()["status"] != "clarifying"
+
+
+def test_la_vue_du_journal_est_retenue_par_le_serveur(api_client):
+    """Un choix gardé par le navigateur seul était perdu si l'on cliquait avant la fin du chargement."""
+    api_client.post("/requests", json={"message": CONTACT})
+    at = _vue(_run("Journal"), "Indicateurs")
+    at.run()
+    assert _choix(at).value == "Indicateurs" and _indicateurs(at)["Demandes"] == "1"
+
+
+def test_l_identifiant_saisi_survit_au_passage_par_les_indicateurs(api_client):
+    request_id = api_client.post("/requests", json={"message": CONTACT}).json()["request_id"]
+    at = _run("Journal")
+    at.main.text_input[0].set_value(request_id).run()
+    _vue(_vue(at, "Indicateurs"), "Une demande")
+    assert at.main.text_input[0].value == request_id and len(at.dataframe) == 1
+
+
+def test_le_journal_rouvert_montre_la_derniere_demande(api_client, sans_relance):
+    ancien = api_client.post("/requests", json={"message": CONTACT}).json()["request_id"]
+    at = _run("Journal")
+    at.main.text_input[0].set_value(ancien).run()
+    _vue(at, "Indicateurs")
+    at.sidebar.radio[0].set_value("Assistant").run()
+    at.chat_input[0].set_value("Crée une tâche : appeler Atlas").run()
+    at.sidebar.radio[0].set_value("Journal").run()
+    assert at.main.text_input[0].value == at.session_state.request_id != ancien
