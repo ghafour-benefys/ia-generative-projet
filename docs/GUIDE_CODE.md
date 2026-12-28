@@ -290,7 +290,9 @@ comme n'importe quel texte d'utilisateur : une donnée, placée entre balises.
 
 - `ui/streamlit_app.py` : l'interface, trois pages (Assistant, Validations, Journal). Elle ne fait
   qu'appeler l'API. Le profil (Sara, utilisateur ; Karim, validateur) se choisit dans la barre
-  latérale ; les profils viennent de `USER_TOKENS` et aucun jeton n'est affiché.
+  latérale ; les profils viennent de `USER_TOKENS` et aucun jeton n'est affiché. Pendant un traitement,
+  seul le bloc d'avancement est relu toutes les deux secondes (`live_status`) ; la page n'est redessinée
+  que si la demande franchit une étape. Les graphiques viennent du champ `details` de `/indicators`.
 - `app/api/display.py` : ce que l'écran affiche pour une demande (bloc `display` de
   `GET /requests/{id}`) : action de chaque étape en clair, confirmation détaillée, étapes retirées et
   valeurs rejetées avec leur raison, étape de traitement en cours. Il décrit ce que le graphe a

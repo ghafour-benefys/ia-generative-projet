@@ -162,7 +162,7 @@ du 2026-11-01 au 2026-11-30
   et la ligne `Informations manquantes : period_start, period_end`.
 - Après la réponse : progression « Analyse de la demande », « Préparation du plan », « Exécution », puis
   `Rapport n° 1 généré : ventes, du 2026-11-01 au 2026-11-30 (data\reports\rapport_1_ventes.md).`
-  Le contenu du rapport se déplie sous l'étape, dans le bloc Raisonnement. Il précise que l'application
+  Le rapport s'affiche sous la réponse, avec le bouton **Télécharger le rapport (.md)**. Il précise que l'application
   n'enregistre aucune vente : il compte les contacts actifs, les contacts modifiés et les emails envoyés.
 
 **À dire** : c'est le code, pas le modèle, qui constate que la période manque (la ligne « Informations
@@ -226,8 +226,8 @@ Passe le statut du contact 3 à inactif
 
 - Page Assistant : `Modifier l'enregistrement contact n° 3 — en attente de validation`.
 - Page **Validations**, profil Karim : `Modifier l'enregistrement contact n° 3`, la ligne
-  `statut : actif → inactif`, puis les colonnes **Avant** (Claire Dupont, Atlas, `status: actif`) et
-  **Après** (`status: inactif`).
+  `statut : actif → inactif`, puis le tableau champ / avant / après (avant en rouge, après en vert).
+  **Enregistrement complet** se déplie pour montrer tout le contact (Claire Dupont, Atlas).
 - Cliquer **Refuser**. Profil Sara, page Assistant :
   `Modifier l'enregistrement contact n° 3 — refusée (Refusé par le validateur) : rien n'a été modifié ni envoyé.`
 - Raisonnement : `1. ⛔ Modifier l'enregistrement contact n° 3 — outil crm.update — risque élevé —
@@ -240,7 +240,7 @@ dans les données, seulement dans le journal.
 **Plan B**
 
 - Pour montrer la troisième décision possible : rejouer le message, puis **Modifier et approuver** en
-  remplaçant `inactif` par `prospect` dans les arguments. L'approbation porte alors sur les nouveaux
+  choisissant `prospect` dans la liste **Statut** (**Approuver** se désactive dès qu'un champ est retouché). L'approbation porte alors sur les nouveaux
   arguments, et seulement sur eux. La réponse devient
   `Contact n° 3 (Claire Dupont) : statut actif → prospect.` et l'étape se termine par
   `faite (modifiée puis approuvée par karim)` (rejoué le 2026-12-24 à 1 h 40).

@@ -18,7 +18,7 @@ def api_client(monkeypatch):
     """Branche les appels httpx de l'interface sur l'API de test."""
     monkeypatch.setenv("API_URL", "http://api.test")
     with TestClient(app) as client:
-        def fake_request(method, url, timeout=None, **kwargs):
+        def fake_request(method, url, timeout=None, verify=True, **kwargs):
             return client.request(method, url.removeprefix("http://api.test"), **kwargs)
 
         monkeypatch.setattr(httpx, "request", fake_request)
@@ -628,3 +628,204 @@ def test_le_journal_rouvert_montre_la_derniere_demande(api_client, sans_relance)
     at.chat_input[0].set_value("Crée une tâche : appeler Atlas").run()
     at.sidebar.radio[0].set_value("Journal").run()
     assert at.main.text_input[0].value == at.session_state.request_id != ancien
+
+
+# --- visibilité : progression, rapport, exemples, comparaison, filtres, graphiques ----------------
+
+RAPPORT = "Génère le rapport des ventes du 2026-11-01 au 2026-11-30"
+EXTERNE = "Envoie un email à claire.dupont@atlas.fr pour confirmer la réunion"
+
+
+def _bouton(at, libelle):
+    return next(b for b in at.button if b.label == libelle)
+
+
+def _telechargements(at):
+    return {b.label: b for b in at.get("download_button")}
+
+
+def _en_attente(api_client, message):
+    api_client.post("/requests", json={"message": message, "user_id": "sara"})
+    at = _run("Validations")
+    _profil(at, "Chef")
+    assert not at.exception
+    return at, api_client.get("/approvals").json()[0]
+
+
+def test_progression_nomme_le_noeud_actif(api_client, sans_relance):
+    at = _en_cours(api_client)
+    lignes = [m.value for m in at.status[0].markdown]
+    assert "`router`" in next(ligne for ligne in lignes if ligne.startswith("⏳"))
+    assert all(any(f"`{noeud}`" in ligne for ligne in lignes) for noeud in ("planner", "worker", "summarizer"))
+
+
+def test_attente_de_validation_noeud_approval_sans_bloquer_la_page(api_client, monkeypatch):
+    """Sans `sans_relance` : la page ne dort plus et ne se relance plus en boucle."""
+    import time
+
+    pause = time.sleep
+    monkeypatch.setattr(time, "sleep", lambda seconds: pause(seconds) if seconds < 1 else
+                        pytest.fail("la page ne doit pas dormir"))
+    at = _run()
+    at.chat_input[0].set_value(CONTACT).run()
+    assert not at.exception
+    assert any("✋ `approval`" in c.value for c in at.caption)
+
+
+def test_rapport_affiche_et_telechargeable(api_client, sans_relance):
+    at = _run()
+    at.chat_input[0].set_value(RAPPORT).run()
+    contenu = api_client.get(f"/requests/{at.session_state.request_id}").json()["results"][0]["result"][
+        "content_md"]
+    apercu = next(e for e in at.expander if e.label == "Aperçu du rapport n° 1")
+    assert contenu.strip() in [m.value for m in apercu.markdown]
+    assert "Télécharger le rapport (.md)" in _telechargements(at)
+
+
+def test_cinq_exemples_en_un_clic(api_client, sans_relance):
+    at = _run()
+    exemples = [b for b in at.sidebar.button if (b.key or "").startswith("example_")]
+    assert len(exemples) == 5
+    exemples[3].click().run()
+    assert not at.exception and _bulles(at)[0] == CONTACT
+    assert api_client.get("/approvals").json()[0]["tool"] == "crm.update"
+
+
+def test_exemple_du_rapport_propose_la_reponse_et_bloque_les_autres(api_client):
+    at = _run()
+    next(b for b in at.sidebar.button if b.key == "example_1").click().run()
+    assert at.chat_input[0].placeholder == "Votre réponse à la question"
+    assert all(b.disabled for b in at.sidebar.button if (b.key or "").startswith("example_"))
+    next(b for b in at.sidebar.button if b.key == "answer_period").click().run()
+    assert _bulles(at)[-1].startswith("Rapport n° 1 généré")
+
+
+def test_modification_tableau_avant_apres(api_client):
+    at, _ = _en_attente(api_client, CONTACT)
+    table = at.dataframe[0].value
+    assert list(table.columns) == ["champ", "avant", "après"]
+    assert table.values.tolist() == [["statut", "actif", "inactif"]]
+
+
+def test_formulaire_guide_modifie_puis_approuve(api_client):
+    at, item = _en_attente(api_client, CONTACT)
+    assert not at.text_area                                       # pas de JSON à écrire
+    next(s for s in at.selectbox if s.label == "Statut").set_value("prospect").run()
+    assert _bouton(at, "Approuver").disabled                      # il enverrait la version d'origine
+    _bouton(at, "Modifier et approuver").click().run()
+    decision = api_client.get("/approvals", params={"status": "all"}).json()[0]
+    assert decision["status"] == "edited" and decision["args"] == {**item["args"], "fields": {"status": "prospect"}}
+    assert api_client.get(f"/requests/{item['request_id']}").json()["status"] == "done"
+
+
+def test_formulaire_guide_sans_modification_approuve_les_arguments_d_origine(api_client):
+    at, item = _en_attente(api_client, CONTACT)
+    _bouton(at, "Approuver").click().run()
+    decision = api_client.get("/approvals", params={"status": "all"}).json()[0]
+    assert decision["status"] == "approved" and decision["args"] == item["args"]
+
+
+def test_formulaire_repli_en_json(api_client):
+    at, item = _en_attente(api_client, CONTACT)
+    next(t for t in at.toggle if t.label == "Modifier en JSON").set_value(True).run()
+    assert json.loads(at.text_area[0].value) == item["args"]
+    at.text_area[0].set_value("{").run()
+    _bouton(at, "Modifier et approuver").click().run()
+    assert any("JSON invalide" in e.value for e in at.error)
+    assert api_client.get("/approvals").json()[0]["status"] == "pending"
+
+
+def test_motif_de_refus_enregistre(api_client):
+    at, item = _en_attente(api_client, CONTACT)
+    next(t for t in at.text_input if t.label == "Commentaire").set_value("mauvais contact").run()
+    _bouton(at, "Refuser").click().run()
+    decision = api_client.get("/approvals", params={"status": "all"}).json()[0]
+    assert (decision["status"], decision["comment"]) == ("rejected", "mauvais contact")
+
+
+@pytest.mark.parametrize("message, externe", [(EXTERNE, True), (ENVOI, False)])
+def test_email_destinataire_externe_signale(api_client, message, externe):
+    at, item = _en_attente(api_client, message)
+    assert item["external_recipient"] is externe
+    assert any("Destinataire externe" in w.value for w in at.warning) is externe
+    assert "risque élevé" in _texte(at)
+
+
+def test_utilisateur_simple_voit_la_comparaison_sans_formulaire(api_client):
+    at, _ = _en_attente(api_client, CONTACT)
+    _profil(at, "Sara")
+    assert len(at.dataframe) == 1
+    assert not BOUTONS & {b.label for b in at.button}
+    assert not at.toggle and not at.text_area and not at.main.selectbox and not at.main.text_input
+
+
+def _filtre(at, libelle):
+    return next(m for m in at.multiselect if m.label == libelle)
+
+
+def test_journal_filtres(api_client):
+    at, events = _journal(api_client, "approve")
+    _filtre(at, "Acteur").set_value(["Routeur"]).run()
+    attendu = [e for e in events if e["actor_label"] == "Routeur"]
+    assert len(at.dataframe[0].value) == len(at.expander) == len(attendu) < len(events)
+    _filtre(at, "Acteur").set_value([]).run()
+    _filtre(at, "Événement").set_value(["Outil exécuté"]).run()
+    assert set(at.dataframe[0].value["événement"]) == {"Outil exécuté"}
+    _filtre(at, "Événement").set_value([]).run()
+    at.toggle[0].set_value(True).run()
+    assert len(at.dataframe[0].value) == 1 and "🛡️" in at.dataframe[0].value["événement"][0]
+    _filtre(at, "Acteur").set_value(["Routeur"]).run()
+    assert not at.dataframe and any("Aucun événement ne correspond" in i.value for i in at.info)
+
+
+def test_journal_filtres_gardes_apres_les_indicateurs(api_client):
+    at, _ = _journal(api_client, "approve")
+    _filtre(at, "Acteur").set_value(["Routeur"]).run()
+    _vue(_vue(at, "Indicateurs"), "Une demande")
+    assert _filtre(at, "Acteur").value == ["Routeur"]
+
+
+def test_journal_export_boutons(api_client):
+    at, _ = _journal(api_client, "approve")
+    assert {"Tout exporter (JSON)", "Tout exporter (CSV)"} <= set(_telechargements(at))
+
+
+def test_export_csv_complet_et_sans_formule(monkeypatch, api_client):
+    """Une cellule qui commence par « = » serait exécutée par un tableur."""
+    import csv
+    import io
+    import runpy
+
+    monkeypatch.setenv("API_URL", "http://api.test")
+    request_id = api_client.post("/requests", json={"message": "Crée une tâche : appeler Atlas"}
+                                 ).json()["request_id"]
+    events = api_client.get("/audit", params={"request_id": request_id}).json()
+    events[0]["summary"] = "=1+1"
+    export = runpy.run_path(UI, run_name="ui")["audit_csv"](events).decode("utf-8-sig")
+    lignes = list(csv.DictReader(io.StringIO(export), delimiter=";"))
+    assert len(lignes) == len(events) and lignes[0]["détail"] == "'=1+1"
+    assert json.loads(lignes[0]["contenu"]) == events[0]["payload"]
+
+
+def test_indicateurs_graphiques_et_tableaux(api_client):
+    api_client.post("/requests", json={"message": CONTACT})
+    _decider(api_client, "reject")
+    at = _vue(_run("Journal"), "Indicateurs")
+    assert not at.exception
+    titres = {m.value for m in at.markdown}
+    assert {"**Durée des appels au modèle, par agent**", "**Décisions des validateurs**",
+            "**Demandes par jour**"} <= titres
+    assert len(at.get("arrow_vega_lite_chart")) + len(at.get("vega_lite_chart")) == 3   # aucun outil appelé
+    assert next(e for e in at.expander if e.label == "Chiffres des graphiques").dataframe
+
+
+@pytest.mark.parametrize("adresse, verifie", [("http://127.0.0.1:9", False), ("https://127.0.0.1:9", True)])
+def test_certificats_verifies_des_que_l_adresse_est_en_https(monkeypatch, adresse, verifie):
+    import runpy
+
+    monkeypatch.setenv("API_URL", adresse)
+    assert runpy.run_path(UI, run_name="ui")["VERIFY"] is verifie
+
+
+def test_adresse_de_l_api_par_defaut_en_ipv4():
+    assert 'os.environ.get("API_URL", "http://127.0.0.1:8000")' in Path(UI).read_text(encoding="utf-8")

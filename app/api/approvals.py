@@ -16,8 +16,8 @@ from app.connectors import registry
 from app.db.models import Approval, Request
 from app.db.session import session_scope
 from app.graph import resume_request
-from app.schemas import ApprovalDecision
-from app.tools.base import ToolError
+from app.schemas import ApprovalDecision, Risk
+from app.tools.base import ToolError, effective_risk
 from app.tools.crm import contact_to_dict, read_contact
 from app.tools.tasks import read_task, task_to_dict
 
@@ -63,6 +63,11 @@ def _email_content(request: Request | None, approval: Approval) -> dict:
         if source and source["tool"] == "email.draft":
             return dict(source["args"])
     return {}
+
+
+def _is_external_email(email: dict) -> bool:
+    """Vrai si la règle de risque juge le destinataire externe (ou pas encore connu)."""
+    return bool(email) and effective_risk("email.draft", email) is Risk.HIGH
 
 
 def _as_int(value: object) -> int | None:
@@ -154,6 +159,7 @@ def describe(db: Session, approval: Approval) -> dict:
         "requested_by": request.user_id if request else None,
         "role_separation": get_settings().role_separation,
         "email": email or None,
+        "external_recipient": _is_external_email(email),
         "before": record,
         "after": approval.args.get("fields"),
         "changes": changed_fields(record, approval.args.get("fields")),

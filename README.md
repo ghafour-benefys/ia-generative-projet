@@ -184,7 +184,8 @@ vrai service dans `.env`, puis en relançant l'API :
 
 ## 4. Démonstration en 5 scénarios
 
-À saisir dans la page **Assistant**. La base contient cinq contacts de démonstration
+À saisir dans la page **Assistant**, ou en un clic avec les boutons « Exemples de démonstration » de la barre
+latérale (le message part aussitôt). La base contient cinq contacts de démonstration
 (Sara Benali, Karim Haddad — internes ; Claire Dupont/Atlas, Marc Lefèvre/Nova, Julie Moreau/Orion — externes).
 
 | # | Message | Ce qui se passe |
@@ -284,7 +285,7 @@ Chat Streamlit | Email IMAP | Webhook
 | GET | `/approvals?status=pending` | File des validations |
 | POST | `/approvals/{id}/decision` | `{decision: approve\|edit\|reject, edited_args?, comment?}` — en-tête `X-User-Token` d'un validateur (401 sans jeton valide, 403 sans le rôle) |
 | GET | `/audit?request_id=` | Journal d'une demande |
-| GET | `/indicators` | Indicateurs sur toutes les demandes : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de refus, d'échec des outils |
+| GET | `/indicators` | Indicateurs sur toutes les demandes : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de refus, d'échec des outils ; `details` : durées par agent, échecs par outil, demandes par jour |
 | POST | `/webhooks/inbound` | Entrée d'un système tiers (jeton partagé) |
 | GET | `/tools` | Catalogue des outils et leur risque |
 | GET | `/health` | État de l'API, de la base et du LLM ; des connecteurs si un service réel est choisi |

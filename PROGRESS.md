@@ -300,6 +300,14 @@ Trois demandes de l'humain. DECISIONS 137 à 139.
   d'approbation retirée à la main : les 10 tests d'approbation des connecteurs échouent, puis elle est remise.
 - **Non vérifié** : aucun compte réel SMTP, Trello ou HubSpot n'a été utilisé ; PostgreSQL non relancé.
 
+## Interface : avancement, validation guidée, filtres et graphiques (2026-12-28)
+- **Fait** : avancement par nœud sans bloquer la page, aperçu et téléchargement du rapport, cinq exemples en un
+  clic ; tableau avant / après, aperçu d'email avec destinataire externe signalé, champs guidés avec repli en JSON ;
+  filtres et export JSON / CSV du journal, quatre graphiques dans Indicateurs (décisions 144 à 148).
+- Vérification : `.venv\Scripts\python -m pytest` → **763 réussis**. Parcours rejoué dans un vrai Chrome sur une
+  base temporaire, avec le LLM simulé ralenti ; thèmes clair et sombre regardés.
+- **Non vérifié** : le nouvel affichage avec un vrai modèle, et l'interface dans Docker.
+
 ## À FAIRE ENSUITE
 - Connecteurs : premier essai sur des comptes d'essai (à faire par l'humain, identifiants dans `.env`).
 - **Attendre la consigne de lancer l'évaluation finale** sur `eval/test_final.jsonl`, une fois par modèle, sans

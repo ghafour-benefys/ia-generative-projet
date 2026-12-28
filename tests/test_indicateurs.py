@@ -91,3 +91,22 @@ def test_route_en_lecture_seule_et_sans_contenu_des_demandes(client):
     assert response.json() == before and "Atlas" not in response.text
     for method in ("post", "put", "patch", "delete"):
         assert getattr(client, method)("/indicators").status_code == 405
+
+
+def test_details_durees_par_agent_outils_et_jours(db):
+    for ms in (100, 200, 300, 400, 1000):
+        log_event(db, "a", "router", "llm_call", {}, ms)
+    log_event(db, "b", "planner", "llm_retry", {}, 50)
+    log_event(db, "b", "tool:crm.get", "tool_failed", {"error": "introuvable"})
+    log_event(db, "b", "tool:crm.get", "tool_called", {})
+    details = compute_indicators(db)["details"]
+    assert details["agents"] == [
+        {"agent": "planner", "calls": 1, "min_ms": 50, "q1_ms": 50, "median_ms": 50, "q3_ms": 50, "max_ms": 50},
+        {"agent": "router", "calls": 5, "min_ms": 100, "q1_ms": 200, "median_ms": 300, "q3_ms": 400,
+         "max_ms": 1000}]
+    assert details["tools"] == [{"tool": "crm.get", "calls": 2, "failures": 1}]
+    assert [day["requests"] for day in details["days"]] == [2]
+
+
+def test_details_vides_sans_aucun_evenement(db):
+    assert compute_indicators(db)["details"] == {"agents": [], "tools": [], "days": []}
