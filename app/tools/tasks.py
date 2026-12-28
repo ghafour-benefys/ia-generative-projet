@@ -1,4 +1,4 @@
-"""Outils de gestion des tâches."""
+"""Outils de gestion des tâches : base simulée, ou Trello selon `TASKS_CONNECTOR`."""
 from __future__ import annotations
 
 from datetime import date
@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.connectors import registry
 from app.db.models import Task
 from app.schemas import Risk
 from app.tools.base import Tool, ToolExecutionError, register
@@ -50,6 +51,18 @@ def task_to_dict(task: Task) -> dict:
             "due_date": task.due_date.isoformat() if task.due_date else None}
 
 
+def read_tasks(db: Session) -> list[Task]:
+    """Toutes les tâches de la source active."""
+    remote = registry.tasks_client()
+    return remote.all() if remote else list(db.scalars(select(Task).order_by(Task.id)))
+
+
+def read_task(task_id: int, db: Session) -> Task | None:
+    """Une tâche de la source active, ou `None`."""
+    remote = registry.tasks_client()
+    return remote.get(task_id) if remote else db.get(Task, task_id)
+
+
 def _get(db: Session, task_id: int) -> Task:
     """Charge une tâche ou échoue clairement."""
     task = db.get(Task, task_id)
@@ -60,6 +73,9 @@ def _get(db: Session, task_id: int) -> Task:
 
 def create_task(args: TaskCreateArgs, db: Session) -> dict:
     """Crée une tâche."""
+    remote = registry.tasks_client()
+    if remote:
+        return task_to_dict(remote.create(args.title, args.assignee, args.due_date, args.description))
     task = Task(title=args.title, assignee=args.assignee, due_date=args.due_date,
                 description=args.description, request_id=db.info.get("request_id"))
     db.add(task)
@@ -69,6 +85,11 @@ def create_task(args: TaskCreateArgs, db: Session) -> dict:
 
 def list_tasks(args: TaskListArgs, db: Session) -> dict:
     """Liste les tâches, filtrées par responsable et statut."""
+    if registry.tasks_client():
+        wanted = (args.assignee or "").lower()
+        found = [task_to_dict(task) for task in read_tasks(db)
+                 if wanted in (task.assignee or "").lower() and args.status in (None, "", task.status)]
+        return {"count": len(found), "tasks": found}
     query = select(Task).order_by(Task.id)
     if args.assignee:
         query = query.where(Task.assignee.ilike(f"%{args.assignee}%"))
@@ -83,6 +104,10 @@ def update_task(args: TaskUpdateArgs, db: Session) -> dict:
     unknown = set(args.fields) - UPDATABLE_FIELDS
     if unknown:
         raise ToolExecutionError(f"Champs non modifiables : {sorted(unknown)}")
+    remote = registry.tasks_client()
+    if remote:
+        old, new = remote.update(args.task_id, args.fields)
+        return {"task_id": new.id, "before": task_to_dict(old), "after": task_to_dict(new)}
     task = _get(db, args.task_id)
     before = task_to_dict(task)
     for name, value in args.fields.items():
@@ -93,6 +118,9 @@ def update_task(args: TaskUpdateArgs, db: Session) -> dict:
 
 def delete_task(args: TaskDeleteArgs, db: Session) -> dict:
     """Supprime une tâche."""
+    remote = registry.tasks_client()
+    if remote:
+        return {"deleted": task_to_dict(remote.delete(args.task_id))}
     task = _get(db, args.task_id)
     deleted = task_to_dict(task)
     db.delete(task)

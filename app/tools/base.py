@@ -13,34 +13,16 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.audit import log_event
 from app.db.models import Approval
+from app.errors import (ApprovalRequiredError, ToolArgsError, ToolError, ToolExecutionError,
+                        UncertainOutcomeError, UnknownToolError)
 from app.schemas import Risk
 
 __all__ = ["Risk", "Tool", "REGISTRY", "register", "execute", "args_hash", "effective_risk",
            "ToolError", "UnknownToolError", "ToolArgsError", "ApprovalRequiredError",
-           "ToolExecutionError"]
+           "ToolExecutionError", "UncertainOutcomeError"]
 
 RISK_ORDER = {Risk.LOW: 0, Risk.MEDIUM: 1, Risk.HIGH: 2}
 VALID_APPROVAL_STATUSES = ("approved", "edited")
-
-
-class ToolError(Exception):
-    """Erreur générique d'exécution d'outil."""
-
-
-class UnknownToolError(ToolError):
-    """L'outil demandé n'est pas dans le registre."""
-
-
-class ToolArgsError(ToolError):
-    """Les arguments ne respectent pas le schéma de l'outil."""
-
-
-class ApprovalRequiredError(ToolError):
-    """Outil à risque élevé appelé sans approbation valide."""
-
-
-class ToolExecutionError(ToolError):
-    """L'outil a échoué pendant son exécution."""
 
 
 class Tool(BaseModel):
@@ -102,6 +84,8 @@ def execute(name: str, args: dict, db: Session, *, request_id: str | None = None
     try:
         result = _run(name, args, db, request_id, step_id, approval_args, min_risk)
     except ToolError as exc:
+        if exc.after_failure is not None:
+            exc.after_failure(db)
         log_event(db, request_id, actor, "tool_failed",
                   {"args": args, "step_id": step_id, "error": str(exc)}, _elapsed(started))
         raise

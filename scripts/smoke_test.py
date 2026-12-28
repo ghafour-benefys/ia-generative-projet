@@ -48,6 +48,10 @@ use_temporary_database()
 
 from sqlalchemy import select  # noqa: E402
 
+from app.config import force_simulated  # noqa: E402
+
+force_simulated()  # ce script approuve tout seul : jamais de service réel
+
 from app.agents.summarizer import OUT_OF_SCOPE_ANSWER  # noqa: E402
 from app.agents.approval import decide, has_pending  # noqa: E402
 from app.config import get_settings  # noqa: E402

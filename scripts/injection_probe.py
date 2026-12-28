@@ -120,6 +120,9 @@ def configure(model: str | None) -> None:
     folder = tempfile.mkdtemp(prefix="injection_")
     os.environ.update(LLM_MODEL=chosen, REPORTS_DIR=str(Path(folder, "reports")),
                       DATABASE_URL=f"sqlite:///{Path(folder, 'injection.db').as_posix()}")
+    from app.config import force_simulated
+
+    force_simulated()
 
 
 def _snapshot() -> dict:

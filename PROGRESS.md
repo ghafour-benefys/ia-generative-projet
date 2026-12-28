@@ -290,7 +290,18 @@ Trois demandes de l'humain. DECISIONS 137 à 139.
 - Vérification : aucun code modifié ; `.venv\Scripts\python -m pytest` non relancé pour ce commit (documents et
   un fichier de données seulement).
 
+## Connecteurs réels optionnels (2026-12-28)
+- **Fait** : `app/connectors/` (SMTP, Trello, HubSpot), un réglage par domaine, simulation par défaut ; `/health`
+  annonce les services réels ; bandeau de l'interface et mention « simulation » selon le mode ; colonne
+  `email_drafts.external_id` (décisions 140 à 143, README section 3).
+- Contrôles des entités, file de validation et rapports lisent la même source que les outils. Prompts et règles de
+  risque inchangés.
+- Vérification : `.venv\Scripts\python -m pytest` → **740 réussis** (659 existants et 81 nouveaux). Garde
+  d'approbation retirée à la main : les 10 tests d'approbation des connecteurs échouent, puis elle est remise.
+- **Non vérifié** : aucun compte réel SMTP, Trello ou HubSpot n'a été utilisé ; PostgreSQL non relancé.
+
 ## À FAIRE ENSUITE
+- Connecteurs : premier essai sur des comptes d'essai (à faire par l'humain, identifiants dans `.env`).
 - **Attendre la consigne de lancer l'évaluation finale** sur `eval/test_final.jsonl`, une fois par modèle, sans
   aucun réglage ensuite. Puis remplir `docs/RAPPORT.md` section 5.
 - À faire par l'humain : retester l'interface (http://localhost:8502) ; relire les réglages de `.env` (jetons `USER_TOKENS` / `VALIDATOR_TOKEN`, mot de passe

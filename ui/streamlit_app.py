@@ -24,6 +24,7 @@ STATUS_LABELS = {
 }
 SIMULATION = ("Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont "
               "simulés : aucun email ne quitte cette machine.")
+DOMAINS = {"email": "emails", "tasks": "tâches", "crm": "CRM"}
 RISKS = {"faible": ":green-background[risque faible]", "moyen": ":orange-background[risque moyen]",
          "eleve": ":red-background[risque élevé]"}
 STATE_ICONS = {"en attente": "⏳", "en attente de validation": "✋", "approuvée": "✅",
@@ -73,6 +74,21 @@ def wait_hint() -> str:
     except (httpx.HTTPError, ValueError, KeyError):
         return WAIT_HINT
     return LOAD_HINT if loading else WAIT_HINT
+
+
+def show_data_source() -> None:
+    """Dit si les actions sont simulées ou si elles touchent de vrais services, d'après l'API."""
+    try:
+        connectors = httpx.request("GET", f"{API_URL}/health", timeout=10).json().get("connectors", {})
+    except (httpx.HTTPError, ValueError):
+        st.caption("API injoignable : impossible de dire si les services sont simulés ou réels.")
+        return
+    real = [f"{DOMAINS.get(name, name)} ({item['mode']}{', incomplet' if item['state'] != 'configured' else ''})"
+            for name, item in connectors.items() if item["mode"] != "simulated"]
+    if real:
+        st.warning(f"Services réels actifs : {', '.join(real)}. Les actions ont un effet réel ; le reste est simulé.")
+    else:
+        st.caption(SIMULATION)
 
 
 def load_profiles() -> list[dict]:
@@ -575,7 +591,7 @@ def main() -> None:
     st.sidebar.title("Agent d'automatisation")
     st.session_state.current = choose_profile()
     page = choose_page(pending_count())
-    st.caption(SIMULATION)
+    show_data_source()
     PAGES[page]()
 
 

@@ -31,7 +31,7 @@ import app.tools  # noqa: E402,F401
 from app.agents.grounding import clean_task_filters, plan_grounding_error  # noqa: E402
 from app.agents.planner import plan_attempts  # noqa: E402
 from app.agents.router import check_intent, detect_intent, needs_clarification  # noqa: E402
-from app.config import get_settings  # noqa: E402
+from app.config import force_simulated, get_settings  # noqa: E402
 from app.db.session import init_db, session_scope  # noqa: E402
 from app.llm import LLMOutputError, LLMUnavailableError  # noqa: E402
 from app.schemas import Entities, Intent  # noqa: E402
@@ -339,6 +339,7 @@ def configure(model: str | None) -> None:
         os.environ["LLM_MODEL"] = chosen
     folder = tempfile.mkdtemp(prefix="eval_")
     os.environ["DATABASE_URL"] = f"sqlite:///{Path(folder, 'eval.db').as_posix()}"
+    force_simulated()
 
 
 def main() -> None:

@@ -192,6 +192,9 @@ rappelle pas un modèle qui vient d'échouer.
 
 ## Les outils
 
+### `app/errors.py`
+Les erreurs communes aux outils et aux connecteurs, dans un fichier à part pour éviter un import circulaire.
+
 ### `app/tools/base.py`
 Le registre des outils et la fonction `execute`, passage obligé de tout appel. Elle vérifie que
 l'outil existe, valide les arguments, calcule le risque réel et, s'il est élevé, exige une
@@ -203,17 +206,25 @@ direct à `execute` échoue sans approbation, et une approbation ne vaut plus si
 Créer, lister, modifier, supprimer une tâche. La modification et la suppression sont à risque élevé.
 
 ### `app/tools/crm.py`
-Chercher, lire, modifier, supprimer un contact du CRM simulé. Modifier renvoie les valeurs avant
+Chercher, lire, modifier, supprimer un contact du CRM (simulé, ou HubSpot). Modifier renvoie les valeurs avant
 et après, que le validateur voit à l'écran. La recherche accepte « societe:Nova » comme « Nova ».
 
 ### `app/tools/email.py`
-Enregistrer un brouillon et « envoyer » un email. L'envoi est **simulé** : le brouillon passe au
-statut « envoye », rien ne quitte la machine. Un brouillon vers une adresse externe est à risque élevé.
+Enregistrer un brouillon et envoyer un email. L'envoi est **simulé** par défaut : le brouillon passe au
+statut « envoye », rien ne quitte la machine. Avec `EMAIL_CONNECTOR=smtp`, le message part vraiment ; si la
+réponse du serveur se perd, le brouillon passe à « envoi_incertain » et ne peut plus être envoyé. Un brouillon vers une adresse externe est à risque élevé.
 Un email qui contient encore un champ à compléter n'est pas envoyé, même approuvé.
 
 ### `app/tools/reports.py`
 Produit un rapport Markdown (ventes, tâches, activité) sur une période, à partir de comptages faits
 dans la base, et l'enregistre dans un fichier. Les chiffres viennent du code, pas du modèle.
+
+### `app/connectors/`
+Les services réels, optionnels. `registry.py` choisit le service de chaque domaine d'après la configuration
+(`None` : base simulée). `http.py` fait un appel HTTP avec un délai, sans nouvel essai, et traduit les erreurs.
+`trello.py` et `hubspot.py` rendent des `Task` et des `Contact`, comme la base ; `smtp.py` envoie un message.
+Pourquoi : les outils gardent les mêmes résultats, donc le plan, le résumé et l'écran ne changent pas, et
+l'approbation est vérifiée avant, dans `execute`.
 
 ---
 
@@ -248,7 +259,7 @@ stocké : le journal reste la source unique. Sans mesure, un taux vaut `None` et
 
 ### `app/main.py`
 Crée l'application FastAPI, prépare la base au démarrage, expire les approbations trop anciennes,
-et expose `/health` (API, base, modèle) et `/tools` (catalogue et risque de chaque outil).
+et expose `/health` (API, base, modèle, et connecteurs si l'un est réel) et `/tools` (catalogue et risque de chaque outil).
 
 ### `app/api/requests.py`
 Soumettre une demande, lire son état complet, répondre à une question de clarification. Le

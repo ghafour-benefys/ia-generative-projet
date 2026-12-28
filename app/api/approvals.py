@@ -1,6 +1,7 @@
 """Routes de validation humaine : file d'attente et décisions."""
 from __future__ import annotations
 
+import time
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -10,13 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.auth import User, is_same_user, require_validator
 from app.agents.approval import DecisionError, decide, expire_stale_approvals, has_pending
-from app.config import get_settings
-from app.db.models import Approval, Contact, Request, Task
+from app.config import SIMULATED, get_settings
+from app.connectors import registry
+from app.db.models import Approval, Request
 from app.db.session import session_scope
 from app.graph import resume_request
 from app.schemas import ApprovalDecision
-from app.tools.crm import contact_to_dict
-from app.tools.tasks import task_to_dict
+from app.tools.base import ToolError
+from app.tools.crm import contact_to_dict, read_contact
+from app.tools.tasks import read_task, task_to_dict
 
 router = APIRouter(tags=["approvals"])
 
@@ -28,6 +31,8 @@ ACTIONS = {
     "tasks.update": "Modifier la tâche n° {task_id}",
     "tasks.delete": "SUPPRESSION de la tâche n° {task_id}",
 }
+REMOTE_TTL_S = 15  # l'interface relit souvent la file : un service réel n'est pas rappelé à chaque fois
+_remote_cache: dict[tuple, tuple[float, dict | None, bool]] = {}
 RECORD_LABEL_FIELDS = ("name", "title", "company", "email", "assignee")
 FIELD_LABELS = {"status": "statut", "name": "nom", "email": "email", "company": "société",
                 "title": "titre", "assignee": "responsable", "due_date": "échéance",
@@ -73,18 +78,51 @@ def _current_values(db: Session, approval: Approval) -> dict | None:
     args = approval.args
     if approval.tool.startswith("crm."):
         record_id = _as_int(args.get("record_id"))
-        record = db.get(Contact, record_id) if record_id is not None else None
+        record = read_contact(record_id, db) if record_id is not None else None
         return contact_to_dict(record) if record else None
     if approval.tool.startswith("tasks."):
         task_id = _as_int(args.get("task_id"))
-        task = db.get(Task, task_id) if task_id is not None else None
+        task = read_task(task_id, db) if task_id is not None else None
         return task_to_dict(task) if task else None
     return None
 
 
-def _action(approval: Approval, labels: dict, record: dict | None) -> str:
+def _is_remote(tool: str) -> bool:
+    """Vrai si les enregistrements de cet outil viennent d'un service réel."""
+    domain = registry.connector_status().get(tool.split(".")[0])
+    return domain is not None and domain["mode"] != SIMULATED
+
+
+def _displayed_values(db: Session, approval: Approval) -> tuple[dict | None, bool]:
+    """Valeurs actuelles et si elles ont pu être lues ; un service en panne ne bloque pas la file.
+
+    Un service réel n'est interrogé que pour une validation en attente, et une panne n'est
+    constatée qu'une fois par service pendant `REMOTE_TTL_S`.
+    """
+    if not _is_remote(approval.tool):
+        return _current_values(db, approval), True
+    if approval.status != "pending":
+        return None, False
+    domain = approval.tool.split(".")[0]
+    key = (domain, str(approval.args.get("record_id", approval.args.get("task_id"))))
+    for known_key in ((domain,), key):
+        read_at, record, known = _remote_cache.get(known_key, (0.0, None, False))
+        if read_at and time.monotonic() - read_at < REMOTE_TTL_S:
+            return record, known
+    try:
+        record, known = _current_values(db, approval), True
+    except ToolError:
+        key, record, known = (domain,), None, False
+    _remote_cache[key] = (time.monotonic(), record, known)
+    return record, known
+
+
+def _action(approval: Approval, labels: dict, record: dict | None, known: bool) -> str:
     """Action en langage clair ; une suppression nomme l'enregistrement qui sera supprimé."""
     action = ACTIONS.get(approval.tool, approval.tool).format_map(labels)
+    if not known:
+        pending = approval.status == "pending"
+        return f"{action} (valeurs actuelles illisibles : service injoignable)" if pending else action
     if not approval.tool.endswith(".delete"):
         return action
     if record is None:
@@ -106,11 +144,11 @@ def describe(db: Session, approval: Approval) -> dict:
     email = _email_content(request, approval) if approval.tool.startswith("email.") else {}
     labels = {"to": "?", "record_type": "?", "record_id": "?", "task_id": "?",
               **email, **approval.args}
-    record = _current_values(db, approval)
+    record, known = _displayed_values(db, approval)
     return {
         "id": approval.id, "request_id": approval.request_id, "step_id": approval.step_id,
         "tool": approval.tool, "args": approval.args, "status": approval.status,
-        "action": _action(approval, labels, record),
+        "action": _action(approval, labels, record, known),
         "deletion": approval.tool.endswith(".delete"),
         "raw_message": request.raw_message if request else None,
         "requested_by": request.user_id if request else None,

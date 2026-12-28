@@ -164,10 +164,11 @@ def _email_drafted(result: dict, step: dict, steps: list[dict]) -> str:
 
 
 def _email_sent(result: dict, step: dict, steps: list[dict]) -> str:
-    """Confirmation d'un envoi : l'envoi est simulé, la mention le dit."""
+    """Confirmation d'un envoi ; la mention « simulation » disparaît si le message est réellement parti."""
     subject = _email_args(step, steps).get("subject")
     about = f", objet « {subject} »" if subject else ""
-    return f"Email envoyé (simulation) à {result['to']}{about}."
+    simulated = "" if result.get("external_id") else " (simulation)"
+    return f"Email envoyé{simulated} à {result['to']}{about}."
 
 
 def _report_generated(result: dict, step: dict, steps: list[dict]) -> str:

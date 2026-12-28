@@ -8,7 +8,11 @@
 # Il n'affiche aucun jeton.
 
 $names = "LLM_BACKEND", "OLLAMA_URL", "LLM_MODEL", "DEMO_MODEL", "LLM_KEEP_ALIVE",
-         "INTERNAL_EMAIL_DOMAIN", "USER_TOKENS", "ROLE_SEPARATION", "VALIDATOR_TOKEN"
+         "INTERNAL_EMAIL_DOMAIN", "USER_TOKENS", "ROLE_SEPARATION", "VALIDATOR_TOKEN",
+         "EMAIL_CONNECTOR", "TASKS_CONNECTOR", "CRM_CONNECTOR", "CONNECTOR_TIMEOUT_S",
+         "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
+         "TRELLO_KEY", "TRELLO_TOKEN", "TRELLO_BOARD_ID", "TRELLO_LIST_A_FAIRE",
+         "TRELLO_LIST_EN_COURS", "TRELLO_LIST_TERMINE", "HUBSPOT_TOKEN", "HUBSPOT_STATUS_PROPERTY"
 $file = Join-Path (Split-Path $PSScriptRoot -Parent) ".env"
 if (-not (Test-Path $file)) {
     Write-Host "Fichier .env introuvable : copier .env.example en .env puis le remplir."

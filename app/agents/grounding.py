@@ -12,13 +12,12 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.audit import log_event
-from app.db.models import Contact, Task
 from app.schemas import Intent, Plan, Step, compute_missing_fields
-from app.tools.crm import query_value
+from app.tools.crm import email_exists, query_value, read_contact, read_contacts
+from app.tools.tasks import read_tasks
 
 CHECKED_ENTITIES = ("recipient_email", "record_id", "customer")
 CHECKED_ARGS = {"to": "recipient_email", "record_id": "record_id", "customer": "customer"}
@@ -56,17 +55,12 @@ def user_text(raw_message: str, history: list[dict]) -> str:
     return "\n".join([raw_message, *replies])
 
 
-def _contacts(db: Session) -> list[Contact]:
-    """Contacts de la base (jeu réduit : lecture complète)."""
-    return list(db.scalars(select(Contact)))
-
-
 def email_is_grounded(value: str, text: str, db: Session) -> bool:
     """Adresse écrite par l'utilisateur ou adresse d'un contact."""
     address = value.strip().lower()
     if address and address in text.lower():
         return True
-    return db.scalar(select(Contact.id).where(func.lower(Contact.email) == address).limit(1)) is not None
+    return email_exists(address, db)
 
 
 def customer_is_grounded(value: str, text: str, db: Session) -> bool:
@@ -79,7 +73,7 @@ def customer_is_grounded(value: str, text: str, db: Session) -> bool:
         return False
     if mentions(text, name):
         return True
-    return any(name in (plain(contact.name), plain(contact.company or "")) for contact in _contacts(db))
+    return any(name in (plain(contact.name), plain(contact.company or "")) for contact in read_contacts(db))
 
 
 def record_id_is_grounded(value: object, text: str, db: Session) -> bool:
@@ -89,7 +83,7 @@ def record_id_is_grounded(value: object, text: str, db: Session) -> bool:
         return True
     if not identifier.isdigit():
         return False
-    contact = db.get(Contact, int(identifier))
+    contact = read_contact(int(identifier), db)
     folded = fold(text)
     return contact is not None and any(
         name and fold(name) in folded for name in (contact.name, contact.company, contact.email))
@@ -168,7 +162,7 @@ def status_is_grounded(value: object, text: str, db: Session) -> bool:
     """Statut écrit par l'utilisateur, ou statut d'au moins une tâche de la base."""
     if mentions(text, value):
         return True
-    return db.scalar(select(Task.id).where(Task.status == str(value)).limit(1)) is not None
+    return any(task.status == str(value) for task in read_tasks(db))
 
 
 def _invented_filter(step: Step, text: str, db: Session) -> bool:

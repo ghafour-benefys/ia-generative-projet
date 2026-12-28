@@ -7,6 +7,21 @@ from dataclasses import dataclass
 
 TRUE_VALUES = ("true", "1", "oui")
 FALSE_VALUES = ("false", "0", "non", "")
+SIMULATED = "simulated"
+CONNECTOR_FLAGS = ("EMAIL_CONNECTOR", "TASKS_CONNECTOR", "CRM_CONNECTOR")
+
+
+def force_simulated() -> None:
+    """Impose les données simulées à ce processus : scripts de mesure et de démonstration automatique."""
+    os.environ.update({name: SIMULATED for name in CONNECTOR_FLAGS})
+
+
+def _choice(name: str, *allowed: str) -> str:
+    """Valeur d'une liste fermée, la première par défaut ; une faute de frappe est signalée."""
+    value = os.environ.get(name, "").strip().lower() or allowed[0]
+    if value not in allowed:
+        raise ValueError(f"{name} : valeur inconnue {value!r} (attendu : {' | '.join(allowed)})")
+    return value
 
 
 def _flag(name: str) -> bool:
@@ -40,6 +55,24 @@ class Settings:
     user_tokens: str
     role_separation: bool
     api_url: str
+    email_connector: str
+    tasks_connector: str
+    crm_connector: str
+    connector_timeout_s: float
+    smtp_host: str
+    smtp_port: int
+    smtp_security: str
+    smtp_user: str
+    smtp_password: str
+    smtp_from: str
+    trello_key: str
+    trello_token: str
+    trello_board_id: str
+    trello_list_a_faire: str
+    trello_list_en_cours: str
+    trello_list_termine: str
+    hubspot_token: str
+    hubspot_status_property: str
 
     @property
     def imap_enabled(self) -> bool:
@@ -70,4 +103,22 @@ def get_settings() -> Settings:
         user_tokens=env("USER_TOKENS", ""),
         role_separation=_flag("ROLE_SEPARATION"),
         api_url=env("API_URL", "http://localhost:8000"),
+        email_connector=_choice("EMAIL_CONNECTOR", SIMULATED, "smtp"),
+        tasks_connector=_choice("TASKS_CONNECTOR", SIMULATED, "trello"),
+        crm_connector=_choice("CRM_CONNECTOR", SIMULATED, "hubspot"),
+        connector_timeout_s=float(env("CONNECTOR_TIMEOUT_S") or "8"),
+        smtp_host=env("SMTP_HOST", ""),
+        smtp_port=int(env("SMTP_PORT") or "587"),
+        smtp_security=_choice("SMTP_SECURITY", "starttls", "ssl"),
+        smtp_user=env("SMTP_USER", ""),
+        smtp_password=env("SMTP_PASSWORD", ""),
+        smtp_from=env("SMTP_FROM", ""),
+        trello_key=env("TRELLO_KEY", ""),
+        trello_token=env("TRELLO_TOKEN", ""),
+        trello_board_id=env("TRELLO_BOARD_ID", ""),
+        trello_list_a_faire=env("TRELLO_LIST_A_FAIRE", ""),
+        trello_list_en_cours=env("TRELLO_LIST_EN_COURS", ""),
+        trello_list_termine=env("TRELLO_LIST_TERMINE", ""),
+        hubspot_token=env("HUBSPOT_TOKEN", ""),
+        hubspot_status_property=env("HUBSPOT_STATUS_PROPERTY") or "hs_lead_status",
     )

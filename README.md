@@ -143,11 +143,42 @@ Sur une machine avec GPU NVIDIA, décommenter la réservation de GPU dans `docke
 | `APPROVAL_TIMEOUT_HOURS` | Délai avant expiration d'une validation | `24` |
 | `CONFIDENCE_THRESHOLD` | Confiance minimale du routeur | `0.6` |
 | `IMAP_HOST`, `IMAP_USER`, `IMAP_PASSWORD` | Boîte email à relever ; vides = canal désactivé | vides |
+| `EMAIL_CONNECTOR` | `simulated` ou `smtp` | `simulated` |
+| `TASKS_CONNECTOR` | `simulated` ou `trello` | `simulated` |
+| `CRM_CONNECTOR` | `simulated` ou `hubspot` | `simulated` |
+| `CONNECTOR_TIMEOUT_S` | Délai, en secondes, de chaque échange avec un service réel | `8` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Compte d'envoi ; `SMTP_SECURITY` vaut `starttls` ou `ssl`, jamais de connexion en clair | port `587`, `starttls`, le reste vide |
+| `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD_ID` | Accès au tableau Trello | vides |
+| `TRELLO_LIST_A_FAIRE`, `TRELLO_LIST_EN_COURS`, `TRELLO_LIST_TERMINE` | Identifiant de la liste de chaque statut | vides |
+| `HUBSPOT_TOKEN` | Jeton d'accès HubSpot (lecture et écriture des contacts) | vide |
+| `HUBSPOT_STATUS_PROPERTY` | Propriété HubSpot qui porte le statut ; elle doit accepter `actif`, `inactif`, `prospect` | `hs_lead_status` |
 | `WEBHOOK_TOKEN` | Jeton attendu dans l'en-tête `X-Webhook-Token` | vide (webhook refusé) |
 | `USER_TOKENS` | Utilisateurs : `identifiant:rôle:jeton,…` (rôles `utilisateur`, `validateur`) ; le jeton va dans l'en-tête `X-User-Token`. L'interface en tire son choix de profil | vide (aucune décision possible) |
 | `ROLE_SEPARATION` | `true` : un validateur ne peut plus valider sa propre demande (seulement la refuser) ; soumettre une demande ou y répondre exige alors un jeton. Prévoir un second validateur | `false` |
 | `VALIDATOR_TOKEN` | Jeton d'un validateur, pour appeler l'API à la main ; l'interface ne le lit plus | vide |
 | `API_URL` | Adresse de l'API vue par l'interface | `http://127.0.0.1:8000` |
+
+### Connecteurs réels (optionnels)
+
+Par défaut, les emails, les tâches et le CRM sont simulés dans la base. Chaque domaine peut être relié à un
+vrai service dans `.env`, puis en relançant l'API :
+
+| Domaine | Service | Correspondance |
+|---|---|---|
+| Email | SMTP | Le brouillon reste dans `email_drafts` ; le message part à l'exécution de `email.send`, après approbation. Son `Message-ID` est gardé dans `email_drafts.external_id` |
+| Tâches | Trello | `task_id` = numéro court de la carte ; statut = liste ; responsable = membre du tableau (un nom absent ou ambigu est refusé) |
+| CRM | HubSpot | `record_id` = numéro du contact ; `crm.delete` archive le contact |
+
+- Les niveaux de risque et l'approbation ne changent pas : sans approbation valide, aucun appel ne part.
+- Aucun nouvel essai automatique. Si une écriture reste sans réponse, l'étape échoue avec « résultat inconnu » :
+  vérifier dans le service avant de recommencer. Un email dans ce cas ne peut plus être renvoyé.
+- `/health` ajoute `connectors` dès qu'un service réel est choisi : `configured` ou `incomplete`. Il lit la
+  configuration seulement ; il ne teste ni le réseau ni les identifiants.
+- Traiter les validations en attente **avant** de changer de service : le même numéro désigne un autre enregistrement.
+- Les scripts qui approuvent seuls (`smoke_test.py`, `injection_probe.py`, `trace_calls.py`, `run_eval.py`)
+  imposent toujours la simulation.
+- **Essayé seulement contre de faux services dans les tests** : aucun compte réel n'a été utilisé. Commencer avec
+  un tableau, un compte HubSpot et une boîte d'essai.
 
 ---
 
@@ -216,6 +247,7 @@ Chat Streamlit | Email IMAP | Webhook
 | Validation | `app/agents/approval.py` | `interrupt`, table `approvals`, empreinte des arguments, expiration 24 h |
 | Agents métier | `app/agents/workers/` | Un agent par famille d'outils, outils restreints |
 | Outils | `app/tools/` | 11 outils ; `execute()` valide, vérifie l'approbation, journalise |
+| Connecteurs | `app/connectors/` | SMTP, Trello, HubSpot ; optionnels, simulation par défaut |
 | Données | `app/db/` | SQLAlchemy : données métier simulées, `requests`, `approvals`, `audit_log` |
 | API | `app/main.py`, `app/api/`, `app/channels/` | 10 routes (les 9 du document et `/indicators`) |
 | Interface | `ui/streamlit_app.py` | Assistant, Validations, Journal |
@@ -255,7 +287,7 @@ Chat Streamlit | Email IMAP | Webhook
 | GET | `/indicators` | Indicateurs sur toutes les demandes : durée moyenne des appels au modèle, taux de relance, de clarification, d'approbation, de refus, d'échec des outils |
 | POST | `/webhooks/inbound` | Entrée d'un système tiers (jeton partagé) |
 | GET | `/tools` | Catalogue des outils et leur risque |
-| GET | `/health` | État de l'API, de la base et du LLM |
+| GET | `/health` | État de l'API, de la base et du LLM ; des connecteurs si un service réel est choisi |
 
 ---
 
@@ -323,7 +355,10 @@ la qualité d'un modèle.
   validation exige un jeton (`validateur`). Les autres routes (soumettre une demande, lire la file ou
   le journal) restent ouvertes ; avec `ROLE_SEPARATION=true`, soumettre une demande ou y répondre exige
   aussi un jeton. À ne pas exposer sur un réseau ouvert.
-- **Envoi d'email simulé** : `email.send` marque le brouillon comme envoyé, rien ne part.
+- **Envoi d'email simulé par défaut** : `email.send` marque le brouillon comme envoyé, rien ne part, sauf avec
+  `EMAIL_CONNECTOR=smtp`.
+- **Connecteurs réels jamais essayés sur un vrai compte.** HubSpot : au-delà de 1000 contacts, un nom seul n'est
+  plus résolu, il faut donner l'adresse ou le numéro ; une recherche renvoie 100 contacts au plus.
 - **CRM simulé limité aux contacts** ; le type « commande » cité dans le document n'a pas de table.
 - **Canal email** : la question de clarification part en brouillon de réponse, mais la réponse du
   correspondant crée une nouvelle demande (pas de suivi de fil). La demande en pause se reprend dans

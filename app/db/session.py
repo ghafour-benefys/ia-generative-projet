@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, select
+from sqlalchemy import Engine, create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -38,9 +38,17 @@ def _create_engine(url: str) -> Engine:
     return create_engine(url, pool_pre_ping=True)
 
 
+def _add_external_id() -> None:
+    """Ajoute `email_drafts.external_id` à une base créée avant les connecteurs."""
+    if "external_id" not in {column["name"] for column in inspect(get_engine()).get_columns("email_drafts")}:
+        with get_engine().begin() as connection:
+            connection.execute(text("ALTER TABLE email_drafts ADD COLUMN external_id TEXT"))
+
+
 def init_db() -> None:
-    """Crée les tables manquantes et les contacts de démonstration."""
+    """Crée les tables et la colonne manquantes, et les contacts de démonstration."""
     Base.metadata.create_all(get_engine())
+    _add_external_id()
     with session_scope() as db:
         if db.scalar(select(Contact.id).limit(1)) is None:
             db.add_all(Contact(name=n, email=e, company=c) for n, e, c in DEMO_CONTACTS)

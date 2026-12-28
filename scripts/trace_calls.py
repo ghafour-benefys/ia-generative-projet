@@ -45,6 +45,9 @@ def configure(model: str | None) -> None:
         os.environ["LLM_MODEL"] = model
     folder = tempfile.mkdtemp(prefix="trace_")
     os.environ["DATABASE_URL"] = f"sqlite:///{Path(folder, 'trace.db').as_posix()}"
+    from app.config import force_simulated
+
+    force_simulated()
 
 
 class Tracer:

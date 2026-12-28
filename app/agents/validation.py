@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.grounding import fold, mentions, plain
 from app.db.audit import log_event
 from app.db.models import Contact
 from app.schemas import Entities, Intent, IntentType, compute_missing_fields
+from app.tools.crm import read_contacts
 from app.tools.reports import REPORT_TYPES
 
 PLACEHOLDERS = frozenset({"null", "none", "n/a", "unknown", "inconnu"})
@@ -49,7 +49,7 @@ def _names(contact: Contact) -> set[str]:
 
 def _reachable(db: Session) -> list[Contact]:
     """Contacts qui ont une adresse email."""
-    return [contact for contact in db.scalars(select(Contact).order_by(Contact.id)) if contact.email]
+    return [contact for contact in read_contacts(db) if contact.email]
 
 
 def matching_contacts(name: str, db: Session) -> list[Contact]:

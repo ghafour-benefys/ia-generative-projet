@@ -11,6 +11,8 @@ from sqlalchemy import text
 from app.agents.approval import expire_stale_approvals
 from app.api import approvals, audit, requests
 from app.channels import email_inbox, webhook
+from app.config import SIMULATED
+from app.connectors.registry import connector_status
 from app.db.session import init_db, session_scope
 from app.graph import check_checkpointer, close_graphs, resume_request
 from app.llm import get_llm, is_loading
@@ -78,5 +80,9 @@ def _llm_status() -> str:
 
 @app.get("/health", tags=["health"])
 def health() -> dict:
-    """État de l'API, de la base et du LLM."""
-    return {"api": "ok", "db": _db_status(), "llm": _llm_status()}
+    """État de l'API, de la base et du LLM, et des connecteurs dès qu'un service réel est choisi."""
+    status = {"api": "ok", "db": _db_status(), "llm": _llm_status()}
+    connectors = connector_status()
+    if any(item["mode"] != SIMULATED for item in connectors.values()):
+        status["connectors"] = connectors
+    return status

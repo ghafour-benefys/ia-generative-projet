@@ -10,9 +10,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db.models import AuditLog, Contact, EmailDraft, Report, Task
+from app.db.models import AuditLog, EmailDraft, Report
 from app.schemas import Risk
 from app.tools.base import Tool, register
+from app.tools.crm import count_active
+from app.tools.tasks import read_tasks
 
 REPORT_TYPES = ("ventes", "taches", "activite")
 
@@ -69,19 +71,23 @@ def _modified_contacts(db: Session, start: datetime, end: datetime) -> int:
     return len({r["record_id"] for r in results if r["before"] != r["after"]})
 
 
+def _created_tasks(db: Session, start: datetime, end: datetime) -> list[str]:
+    """Statuts des tâches créées pendant la période, dans la source active."""
+    return [task.status for task in read_tasks(db) if start <= task.created_at <= end]
+
+
 def _rows(args: ReportArgs, db: Session) -> list[tuple[str, int]]:
     """Agrège les indicateurs du rapport demandé."""
     start, end = _bounds(args)
-    created = Task.created_at.between(start, end)
     if args.report_type == "taches":
-        return [("Tâches créées", _count(db, Task.id, created)),
-                ("Tâches à faire", _count(db, Task.id, created, Task.status == "a_faire")),
-                ("Tâches terminées", _count(db, Task.id, created, Task.status == "termine"))]
+        created = _created_tasks(db, start, end)
+        return [("Tâches créées", len(created)), ("Tâches à faire", created.count("a_faire")),
+                ("Tâches terminées", created.count("termine"))]
     if args.report_type == "ventes":
-        return [("Contacts actifs (à ce jour)", _count(db, Contact.id, Contact.status == "actif")),
+        return [("Contacts actifs (à ce jour)", count_active(db)),
                 ("Contacts modifiés", _modified_contacts(db, start, end)),
                 ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end)))]
-    return [("Tâches créées", _count(db, Task.id, created)),
+    return [("Tâches créées", len(_created_tasks(db, start, end))),
             ("Emails envoyés", _count(db, EmailDraft.id, EmailDraft.sent_at.between(start, end))),
             ("Appels d'outils", _count(db, AuditLog.id, AuditLog.event == "tool_called",
                                        AuditLog.ts.between(start, end)))]

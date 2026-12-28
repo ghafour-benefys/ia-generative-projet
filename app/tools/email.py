@@ -1,13 +1,14 @@
-"""Outils email : brouillon et envoi simulé (aucun message réel ne part)."""
+"""Outils email : brouillon local, puis envoi simulé ou par SMTP selon `EMAIL_CONNECTOR`."""
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.connectors import registry
 from app.db.models import EmailDraft, utcnow
 from app.placeholders import find_placeholders
 from app.schemas import Risk
-from app.tools.base import Tool, ToolExecutionError, register
+from app.tools.base import Tool, ToolExecutionError, UncertainOutcomeError, register
 
 
 class EmailDraftArgs(BaseModel):
@@ -47,21 +48,46 @@ def draft_email(args: EmailDraftArgs, db: Session) -> dict:
     return {**result, "unfilled": unfilled} if unfilled else result
 
 
+def _mark_uncertain(draft_id: int, message_id: str, db: Session) -> None:
+    """Bloque un nouvel envoi d'un brouillon dont l'envoi n'a pas été confirmé."""
+    draft = db.get(EmailDraft, draft_id)
+    draft.status, draft.external_id = "envoi_incertain", message_id
+
+
+def _deliver(draft: EmailDraft) -> str | None:
+    """Envoie réellement le brouillon si un connecteur est actif ; renvoie l'identifiant du message."""
+    mailer = registry.email_client()
+    if mailer is None:
+        return None
+    draft_id, message_id = draft.id, mailer.new_id()
+    try:
+        mailer.send(message_id, draft.to_address, draft.subject, draft.body)
+    except UncertainOutcomeError as exc:
+        exc.after_failure = lambda db: _mark_uncertain(draft_id, message_id, db)
+        raise
+    return message_id
+
+
 def send_email(args: EmailSendArgs, db: Session) -> dict:
-    """Marque le brouillon comme envoyé (envoi simulé)."""
-    draft = db.get(EmailDraft, args.draft_id)
+    """Envoie le brouillon (simulé ou réel) et le marque comme envoyé."""
+    draft = db.get(EmailDraft, args.draft_id, with_for_update=True)
     if draft is None:
         raise ToolExecutionError(f"Brouillon {args.draft_id} introuvable")
     if draft.status == "envoye":
         raise ToolExecutionError(f"Brouillon {args.draft_id} déjà envoyé")
+    if draft.status == "envoi_incertain":
+        raise ToolExecutionError(f"Brouillon {args.draft_id} : un envoi non confirmé a déjà eu lieu, "
+                                 "vérifier la boîte d'envoi")
     unfilled = unfilled_fields(draft.subject, draft.body)
     if unfilled:
         raise ToolExecutionError(f"Email non envoyé, champ à compléter : {', '.join(unfilled)}")
-    draft.status = "envoye"
+    external_id = _deliver(draft)
+    draft.status, draft.external_id = "envoye", external_id
     draft.sent_at = utcnow()
     db.flush()
-    return {"draft_id": draft.id, "to": draft.to_address, "status": draft.status,
-            "sent_at": draft.sent_at.isoformat()}
+    result = {"draft_id": draft.id, "to": draft.to_address, "status": draft.status,
+              "sent_at": draft.sent_at.isoformat()}
+    return {**result, "external_id": external_id} if external_id else result
 
 
 register(Tool(name="email.draft", description="Enregistre un brouillon d'email (to, subject, body).",

@@ -43,7 +43,10 @@ class Task(Base):
 
 
 class EmailDraft(Base):
-    """Brouillon d'email (statut : brouillon | envoye)."""
+    """Brouillon d'email (statut : brouillon | envoye | envoi_incertain).
+
+    `external_id` : identifiant (`Message-ID`) du message réellement envoyé ; vide pour un envoi simulé.
+    """
 
     __tablename__ = "email_drafts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -53,6 +56,7 @@ class EmailDraft(Base):
     status: Mapped[str] = mapped_column(Text, default="brouillon")
     request_id: Mapped[str | None] = mapped_column(String(36))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    external_id: Mapped[str | None] = mapped_column(Text)
 
 
 class Report(Base):
