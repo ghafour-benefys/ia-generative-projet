@@ -26,6 +26,7 @@ EVENT_LABELS = {
     "plan_step_dropped": "Étape retirée du plan", "plan_date_corrected": "Date imposée par le code",
     "plan_id_corrected": "Identifiant imposé par le code",
     "email_signature_removed": "Signature vide retirée de l'email",
+    "notification_sent": "Avis envoyé", "notification_failed": "Avis non envoyé",
 }
 DECISIONS = {"approved": ("Approbation", "approbation"),
              "edited": ("Approbation après modification", "approbation"),
@@ -57,6 +58,8 @@ SUMMARIES: dict[str, Callable[[dict], str]] = {
     "approval_decided": _decision_summary,
     "tool_called": lambda p: f"Étape {p['step_id']}",
     "tool_failed": lambda p: f"Étape {p['step_id']} : {p['error']}",
+    "notification_sent": lambda p: p["service"].capitalize(),
+    "notification_failed": lambda p: p["error"],
     "answer_sent": lambda p: p.get("question") or p.get("answer") or "",
 }
 

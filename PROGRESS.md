@@ -316,6 +316,12 @@ Trois demandes de l'humain. DECISIONS 137 à 139.
   simulé ralenti à 3 s par appel.
 - **Non vérifié** : l'interface React avec le vrai modèle.
 
+## Gmail, Slack et page Intégrations (2027-01-01)
+- **Fait** : envoi par Gmail, avis Slack quand une validation est attendue puis résolue, page « Intégrations » dans
+  l'interface React (état, mode d'emploi, essai de connexion). Tout est désactivé par défaut (décisions 152 et 153).
+- Vérification : `tests/test_integrations.py`, contre de faux services.
+- **Non vérifié** : aucun vrai compte Gmail, Slack, Trello ou HubSpot.
+
 ## À FAIRE ENSUITE
 - Connecteurs : premier essai sur des comptes d'essai (à faire par l'humain, identifiants dans `.env`).
 - **Attendre la consigne de lancer l'évaluation finale** sur `eval/test_final.jsonl`, une fois par modèle, sans

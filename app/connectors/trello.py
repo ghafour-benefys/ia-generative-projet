@@ -50,6 +50,12 @@ class TrelloTasks:
         """Éléments du tableau : `cards` (ouvertes), `members` ou `lists`."""
         return self._http.call("GET", f"/1/boards/{self._board}/{kind}", params={"fields": fields}) or []
 
+    def check(self) -> None:
+        """Vérifie l'accès au tableau et la présence des trois listes, en lecture seule."""
+        found = {item["id"] for item in self._board_items("lists", "name")}
+        if not set(self._lists.values()) <= found:
+            raise ToolExecutionError("Trello : une liste configurée est absente du tableau")
+
     def _members(self) -> dict[str, dict]:
         """Membres du tableau, par identifiant."""
         return {member["id"]: member for member in self._board_items("members", "fullName,username")}

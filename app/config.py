@@ -8,7 +8,7 @@ from dataclasses import dataclass
 TRUE_VALUES = ("true", "1", "oui")
 FALSE_VALUES = ("false", "0", "non", "")
 SIMULATED = "simulated"
-CONNECTOR_FLAGS = ("EMAIL_CONNECTOR", "TASKS_CONNECTOR", "CRM_CONNECTOR")
+CONNECTOR_FLAGS = ("EMAIL_CONNECTOR", "TASKS_CONNECTOR", "CRM_CONNECTOR", "NOTIFY_CONNECTOR")
 
 
 def force_simulated() -> None:
@@ -58,6 +58,7 @@ class Settings:
     email_connector: str
     tasks_connector: str
     crm_connector: str
+    notify_connector: str
     connector_timeout_s: float
     smtp_host: str
     smtp_port: int
@@ -65,6 +66,10 @@ class Settings:
     smtp_user: str
     smtp_password: str
     smtp_from: str
+    gmail_address: str
+    gmail_app_password: str
+    slack_bot_token: str
+    slack_channel: str
     trello_key: str
     trello_token: str
     trello_board_id: str
@@ -103,9 +108,10 @@ def get_settings() -> Settings:
         user_tokens=env("USER_TOKENS", ""),
         role_separation=_flag("ROLE_SEPARATION"),
         api_url=env("API_URL", "http://localhost:8000"),
-        email_connector=_choice("EMAIL_CONNECTOR", SIMULATED, "smtp"),
+        email_connector=_choice("EMAIL_CONNECTOR", SIMULATED, "smtp", "gmail"),
         tasks_connector=_choice("TASKS_CONNECTOR", SIMULATED, "trello"),
         crm_connector=_choice("CRM_CONNECTOR", SIMULATED, "hubspot"),
+        notify_connector=_choice("NOTIFY_CONNECTOR", SIMULATED, "slack"),
         connector_timeout_s=float(env("CONNECTOR_TIMEOUT_S") or "8"),
         smtp_host=env("SMTP_HOST", ""),
         smtp_port=int(env("SMTP_PORT") or "587"),
@@ -113,6 +119,10 @@ def get_settings() -> Settings:
         smtp_user=env("SMTP_USER", ""),
         smtp_password=env("SMTP_PASSWORD", ""),
         smtp_from=env("SMTP_FROM", ""),
+        gmail_address=env("GMAIL_ADDRESS", "").strip(),
+        gmail_app_password="".join(env("GMAIL_APP_PASSWORD", "").split()),  # Google l'affiche avec des espaces
+        slack_bot_token=env("SLACK_BOT_TOKEN", ""),
+        slack_channel=env("SLACK_CHANNEL", ""),
         trello_key=env("TRELLO_KEY", ""),
         trello_token=env("TRELLO_TOKEN", ""),
         trello_board_id=env("TRELLO_BOARD_ID", ""),

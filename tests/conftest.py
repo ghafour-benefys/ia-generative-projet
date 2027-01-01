@@ -30,7 +30,7 @@ def _env(tmp_path, monkeypatch):
                                       "sara:utilisateur:jeton-utilisateur-test")
     monkeypatch.setenv("VALIDATOR_TOKEN", "jeton-validateur-test")
     for name in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD", "EMAIL_CONNECTOR", "TASKS_CONNECTOR",
-                 "CRM_CONNECTOR"):
+                 "CRM_CONNECTOR", "NOTIFY_CONNECTOR"):
         monkeypatch.delenv(name, raising=False)
     yield
     llm.set_llm(None)

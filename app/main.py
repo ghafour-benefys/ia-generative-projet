@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from app.agents.approval import expire_stale_approvals
-from app.api import approvals, audit, requests
+from app.api import approvals, audit, integrations, requests
 from app.channels import email_inbox, webhook
 from app.config import SIMULATED
 from app.connectors.registry import connector_status
@@ -46,6 +46,7 @@ app = FastAPI(title="Agent d'automatisation des tâches métier", version="1.0.0
 app.include_router(requests.router)
 app.include_router(approvals.router)
 app.include_router(audit.router)
+app.include_router(integrations.router)
 app.include_router(webhook.router)
 
 

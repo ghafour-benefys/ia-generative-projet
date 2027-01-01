@@ -30,6 +30,10 @@ class HubSpotCrm:
         return Contact(id=int(record_id), name=name, email=values.get("email") or None,
                        company=values.get("company") or None, status=values.get(self._status) or "")
 
+    def check(self) -> None:
+        """Vérifie le jeton en lisant un seul contact."""
+        self._http.call("GET", PATH, params={"limit": 1})
+
     def _search(self, body: dict) -> tuple[int, list[Contact]]:
         """Nombre total de réponses et première page."""
         found = self._http.call("POST", f"{PATH}/search",

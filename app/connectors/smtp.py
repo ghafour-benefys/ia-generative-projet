@@ -45,6 +45,13 @@ class SmtpMailer:
                 raise ToolExecutionError("SMTP : identifiants refusés, email non envoyé") from exc
             raise ToolExecutionError("SMTP : connexion impossible, email non envoyé") from exc
 
+    def check(self) -> None:
+        """Vérifie la connexion et les identifiants, sans rien envoyer."""
+        server = self._connect()
+        with suppress(OSError, smtplib.SMTPException):
+            server.quit()
+        server.close()
+
     def new_id(self) -> str:
         """Identifiant (`Message-ID`) d'un nouveau message."""
         return make_msgid(domain=self.sender.rsplit("@", 1)[-1])

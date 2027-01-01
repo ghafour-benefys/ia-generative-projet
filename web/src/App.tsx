@@ -3,17 +3,19 @@ import { api, Approval, AuditEvent, capitalize, Detail, Health, isFinal, Profile
 import { Assistant } from "./Assistant";
 import { Circuit } from "./Circuit";
 import { stations } from "./stations";
+import { Integrations } from "./Integrations";
 import { Journal } from "./Journal";
 import { Validations } from "./Validations";
 
 export interface Turn { role: "user" | "agent"; text: string }
 export interface Exchange { id: string; turns: Turn[]; sentAt: number }
 export type Threads = Record<string, Exchange[]>;
-type Page = "assistant" | "validations" | "journal";
+type Page = "assistant" | "validations" | "journal" | "integrations";
 
-const PAGES: [Page, string][] = [["assistant", "Assistant"], ["validations", "Validations"], ["journal", "Journal"]];
+const PAGES: [Page, string][] = [["assistant", "Assistant"], ["validations", "Validations"], ["journal", "Journal"],
+  ["integrations", "Intégrations"]];
 const POLL_MS = 1500;
-const DOMAINS: Record<string, string> = { email: "emails", tasks: "tâches", crm: "CRM" };
+const DOMAINS: Record<string, string> = { email: "emails", tasks: "tâches", crm: "CRM", notify: "avis" };
 
 /** Valeur gardée dans le navigateur : un rechargement de la page ne perd ni le fil ni le profil. */
 function useStored<T>(key: string, initial: T) {
@@ -189,7 +191,7 @@ export function App() {
             ))}
           </div>
         </div>
-        {page !== "journal" && (
+        {(page === "assistant" || page === "validations") && (
           <Circuit path={stations(shown, shownId ? audits[shownId] ?? [] : [])} clock={clock}
             title={shown?.raw_message ?? "Chaque demande suit ce parcours. Une action sensible s'arrête à la barrière."} />
         )}
@@ -211,6 +213,7 @@ export function App() {
             }} />
         )}
         {page === "journal" && <Journal threads={threads} initial={current?.id ?? ""} />}
+        {profile && page === "integrations" && <Integrations profile={profile} />}
       </main>
     </>
   );

@@ -36,6 +36,7 @@ export interface AuditEvent {
 export interface Health {
   api: string; db: string; llm: string; connectors?: Record<string, { mode: string; state: string }>;
 }
+export interface Integration { key: string; state: "off" | "incomplete" | "configured"; missing: string[] }
 export interface Indicators {
   requests: number;
   llm: { calls: number; average_ms: number | null; retries: number; retry_rate: number | null };
@@ -81,6 +82,9 @@ export const api = {
   audit: (id: string) => call<AuditEvent[]>(`/audit?request_id=${encodeURIComponent(id)}`),
   approvals: () => call<Approval[]>("/approvals?status=pending"),
   indicators: () => call<Indicators>("/indicators"),
+  integrations: () => call<Integration[]>("/integrations"),
+  testIntegration: (profile: Profile, key: string) =>
+    post<{ ok: boolean; message: string }>(`/integrations/${key}/test`, profile, {}),
   submit: (profile: Profile, message: string) =>
     post<{ request_id: string }>("/requests", profile, { message, channel: "chat", user_id: profile.user_id }),
   reply: (profile: Profile, id: string, message: string) =>

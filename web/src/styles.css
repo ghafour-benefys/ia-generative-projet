@@ -36,7 +36,7 @@ summary { cursor: pointer; color: var(--petrol); font-weight: 500; }
 /* En-tête et circuit */
 .top { position: sticky; top: 0; z-index: 2; background: var(--deep); color: #fff; }
 .bar { display: flex; align-items: center; gap: 1.75rem; padding: .7rem 2rem; }
-nav { display: flex; gap: .25rem; margin-right: auto; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
 nav button { padding: .4rem .9rem; border: 0; border-radius: 6px; background: none; color: #cfe0e4; font-weight: 500; }
 nav button:hover { color: #fff; }
 nav button[aria-current] { background: var(--petrol); color: #fff; }
@@ -236,6 +236,21 @@ figcaption span { color: var(--muted); font-size: .92rem; }
 .latency .middle { background: #9cc4ce; border-radius: 4px; min-width: 2px; }
 .latency .median { width: 3px; background: var(--ink); }
 
+/* Intégrations */
+.integrations > p { max-width: 70ch; margin: .3rem 0 1rem; }
+.integrations > ul { background: var(--surface); border-radius: 10px; }
+.service { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 15rem; gap: .4rem 1.5rem; padding: 1.1rem 1.6rem; }
+.service + .service { border-top: 1px solid var(--line); }
+.service h3 { font-size: 1.2rem; }
+.service details { margin-top: .4rem; }
+.service ol { margin: .5rem 0 .2rem 1.3rem; list-style: decimal; }
+.service li + li { margin-top: .3rem; }
+.service-state { font-weight: 600; }
+.state-off { color: var(--muted); }
+.state-configured { color: var(--green); }
+.state-incomplete { color: var(--red); }
+.service .button { margin-top: .5rem; }
+
 @media (max-width: 1100px) {
   .bar { flex-wrap: wrap; gap: .6rem 1.2rem; }
   #root:has(.assistant) { height: auto; }
@@ -252,6 +267,7 @@ figcaption span { color: var(--muted); font-size: .92rem; }
   .timeline .what { grid-column: 1 / -1; }
   .bars li { grid-template-columns: 8rem 1fr; }
 }
+@media (max-width: 800px) { .service { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }

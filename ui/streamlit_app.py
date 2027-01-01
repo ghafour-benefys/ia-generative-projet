@@ -32,7 +32,7 @@ STATUS_LABELS = {
 }
 SIMULATION = ("Démonstration — les emails et les applications métier (CRM, tâches, rapports) sont "
               "simulés : aucun email ne quitte cette machine.")
-DOMAINS = {"email": "emails", "tasks": "tâches", "crm": "CRM"}
+DOMAINS = {"email": "emails", "tasks": "tâches", "crm": "CRM", "notify": "avis"}
 RISKS = {"faible": ":green-background[risque faible]", "moyen": ":orange-background[risque moyen]",
          "eleve": ":red-background[risque élevé]"}
 STATE_ICONS = {"en attente": "⏳", "en attente de validation": "✋", "approuvée": "✅",

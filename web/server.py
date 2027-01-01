@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app.auth import User, parse_users
 
 DIST = Path(__file__).resolve().parent / "dist"
-RELAYED = ("requests", "approvals", "audit", "indicators", "health")
+RELAYED = ("requests", "approvals", "audit", "indicators", "health", "integrations")
 NO_PROFILE = "demo"
 TIMEOUT_S = 30
 

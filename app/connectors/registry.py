@@ -5,13 +5,19 @@ from app.config import SIMULATED, Settings, get_settings
 from app.connectors.http import HttpConnector
 from app.connectors.hubspot import API as HUBSPOT_API
 from app.connectors.hubspot import HubSpotCrm
+from app.connectors.slack import API as SLACK_API
+from app.connectors.slack import SlackChannel
 from app.connectors.smtp import SmtpMailer
 from app.connectors.trello import API as TRELLO_API
 from app.connectors.trello import TrelloTasks
 from app.errors import ToolExecutionError
 
+GMAIL_SERVER = ("smtp.gmail.com", 587, "starttls")
 REQUIRED = {
+    "gmail": ("gmail_address", "gmail_app_password"),
     "smtp": ("smtp_host", "smtp_user", "smtp_password", "smtp_from"),
+    "imap": ("imap_host", "imap_user", "imap_password"),
+    "slack": ("slack_bot_token", "slack_channel"),
     "trello": ("trello_key", "trello_token", "trello_board_id", "trello_list_a_faire",
                "trello_list_en_cours", "trello_list_termine"),
     "hubspot": ("hubspot_token", "hubspot_status_property"),
@@ -38,6 +44,9 @@ def email_client() -> SmtpMailer | None:
     s = get_settings()
     if not _enabled(s.email_connector, s):
         return None
+    if s.email_connector == "gmail":
+        return SmtpMailer(*GMAIL_SERVER, s.gmail_address, s.gmail_app_password, s.gmail_address,
+                          s.connector_timeout_s)
     return SmtpMailer(s.smtp_host, s.smtp_port, s.smtp_security, s.smtp_user, s.smtp_password,
                       s.smtp_from, s.connector_timeout_s)
 
@@ -63,9 +72,34 @@ def crm_client() -> HubSpotCrm | None:
     return HubSpotCrm(http, s.hubspot_status_property)
 
 
+def notify_client() -> SlackChannel | None:
+    """Canal Slack des avis de validation, ou `None` s'ils sont désactivés."""
+    s = get_settings()
+    if not _enabled(s.notify_connector, s):
+        return None
+    http = HttpConnector("Slack", SLACK_API, f"Bearer {s.slack_bot_token}", s.connector_timeout_s)
+    return SlackChannel(http, s.slack_channel)
+
+
 def connector_status() -> dict[str, dict[str, str]]:
     """État de configuration de chaque domaine, sans secret et sans appel aux services."""
     s = get_settings()
     modes = {"email": s.email_connector, "tasks": s.tasks_connector, "crm": s.crm_connector}
+    if s.notify_connector != SIMULATED:
+        modes["notify"] = s.notify_connector
     return {domain: {"mode": mode, "state": "incomplete" if _missing(mode, s) else "configured"}
             for domain, mode in modes.items()}
+
+
+def integrations() -> list[dict]:
+    """État de chaque service et variables manquantes, sans secret et sans appel aux services."""
+    s = get_settings()
+    chosen = {s.email_connector, s.tasks_connector, s.crm_connector, s.notify_connector}
+    if s.imap_host or s.imap_user or s.imap_password:
+        chosen.add("imap")
+    items = []
+    for key in ("gmail", "smtp", "imap", "slack", "trello", "hubspot"):
+        missing = _missing(key, s) if key in chosen else []
+        state = "off" if key not in chosen else "incomplete" if missing else "configured"
+        items.append({"key": key, "state": state, "missing": missing})
+    return items

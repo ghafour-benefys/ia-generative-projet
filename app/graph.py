@@ -29,6 +29,7 @@ from app.config import get_settings
 from app.db.models import Request
 from app.db.requests import update_request
 from app.db.session import session_scope
+from app.notifications import notify
 from app.state import AgentState
 
 _logger = logging.getLogger("agent.graph")
@@ -160,6 +161,15 @@ def _invoke(request_id: str, payload: AgentState | Command) -> None:
         _logger.exception("Échec de la demande %s", request_id)
         update_request(request_id, status="failed",
                        final_answer=f"Erreur interne pendant le traitement : {exc}")
+    _notify(request_id)
+
+
+def _notify(request_id: str) -> None:
+    """Avis Slack ; aucune panne ne doit toucher la demande, déjà enregistrée."""
+    try:
+        notify(request_id)
+    except Exception:  # noqa: BLE001 - un avis est facultatif
+        _logger.exception("Avis non publié pour la demande %s", request_id)
 
 
 def start_request(request_id: str) -> None:
