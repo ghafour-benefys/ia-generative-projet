@@ -4,6 +4,8 @@
 data
 tests
 __pycache__
+web/node_modules
+web/dist
 *.pyc
 *.db
 *.pdf

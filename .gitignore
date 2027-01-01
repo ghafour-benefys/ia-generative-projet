@@ -9,3 +9,5 @@ __pycache__/
 *.db-wal
 data/
 .claude/
+web/node_modules/
+web/dist/

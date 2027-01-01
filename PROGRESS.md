@@ -308,6 +308,14 @@ Trois demandes de l'humain. DECISIONS 137 à 139.
   base temporaire, avec le LLM simulé ralenti ; thèmes clair et sombre regardés.
 - **Non vérifié** : le nouvel affichage avec un vrai modèle, et l'interface dans Docker.
 
+## Interface React pour la présentation (2027-01-01)
+- **Fait** : `web/` (React, TypeScript, Vite), serveur et relais `web/server.py`, `Dockerfile.web`, service `web` dans
+  `docker-compose.yml` (port `WEB_PORT`, 8080 par défaut). Streamlit inchangé (décisions 149 à 151).
+- Lancement : `docker compose up -d --build`, puis <http://localhost:8080>.
+- Vérification : `tests/test_web.py` ; cinq scénarios et « Modifier et approuver » joués dans un navigateur avec le LLM
+  simulé ralenti à 3 s par appel.
+- **Non vérifié** : l'interface React avec le vrai modèle.
+
 ## À FAIRE ENSUITE
 - Connecteurs : premier essai sur des comptes d'essai (à faire par l'humain, identifiants dans `.env`).
 - **Attendre la consigne de lancer l'évaluation finale** sur `eval/test_final.jsonl`, une fois par modèle, sans

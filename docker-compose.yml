@@ -53,6 +53,19 @@ services:
     depends_on: [api]
     ports: ["${UI_PORT:-8501}:8501"]
 
+  # Interface React, celle de la présentation ; `ui` (Streamlit) reste disponible en secours.
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    environment:
+      API_URL: http://api:8000
+      # Les jetons restent dans ce service : le navigateur ne reçoit que les noms des profils.
+      USER_TOKENS: ${USER_TOKENS:-}
+    depends_on: [api]
+    # Accessible depuis cette machine seulement : qui ouvre la page peut choisir le profil validateur.
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+
 volumes:
   ollama:
   pgdata:
