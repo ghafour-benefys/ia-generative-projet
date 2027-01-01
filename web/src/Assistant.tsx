@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import { Detail, Intent, isFinal, StepView } from "./api";
 import type { Exchange } from "./App";
 
-const SCENARIOS: [string, string][] = [
+export const SCENARIOS: [string, string][] = [
   ["Créer une tâche", "Crée une tâche pour Sara : relancer le client Atlas avant vendredi"],
   ["Rapport des ventes", "Génère le rapport des ventes"],
   ["Envoyer un email", "Envoie un email à karim.haddad@exemple.com pour confirmer la réunion de jeudi"],

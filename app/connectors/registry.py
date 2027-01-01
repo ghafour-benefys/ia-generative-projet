@@ -14,6 +14,7 @@ from app.errors import ToolExecutionError
 
 GMAIL_SERVER = ("smtp.gmail.com", 587, "starttls")
 REQUIRED = {
+    "ollama": ("llm_model",),
     "gmail": ("gmail_address", "gmail_app_password"),
     "smtp": ("smtp_host", "smtp_user", "smtp_password", "smtp_from"),
     "imap": ("imap_host", "imap_user", "imap_password"),
@@ -51,16 +52,20 @@ def email_client() -> SmtpMailer | None:
                       s.smtp_from, s.connector_timeout_s)
 
 
+def trello_http(s: Settings) -> HttpConnector:
+    """Accès authentifié à l'API de Trello."""
+    header = f'OAuth oauth_consumer_key="{s.trello_key}", oauth_token="{s.trello_token}"'
+    return HttpConnector("Trello", TRELLO_API, header, s.connector_timeout_s)
+
+
 def tasks_client() -> TrelloTasks | None:
     """Tableau Trello, ou `None` si les tâches sont simulées."""
     s = get_settings()
     if not _enabled(s.tasks_connector, s):
         return None
-    header = f'OAuth oauth_consumer_key="{s.trello_key}", oauth_token="{s.trello_token}"'
     lists = {"a_faire": s.trello_list_a_faire, "en_cours": s.trello_list_en_cours,
              "termine": s.trello_list_termine}
-    return TrelloTasks(HttpConnector("Trello", TRELLO_API, header, s.connector_timeout_s),
-                       s.trello_board_id, lists)
+    return TrelloTasks(trello_http(s), s.trello_board_id, lists)
 
 
 def crm_client() -> HubSpotCrm | None:
@@ -92,13 +97,13 @@ def connector_status() -> dict[str, dict[str, str]]:
 
 
 def integrations() -> list[dict]:
-    """État de chaque service et variables manquantes, sans secret et sans appel aux services."""
+    """État du modèle et de chaque service, variables manquantes, sans secret et sans appel aux services."""
     s = get_settings()
-    chosen = {s.email_connector, s.tasks_connector, s.crm_connector, s.notify_connector}
+    chosen = {s.email_connector, s.tasks_connector, s.crm_connector, s.notify_connector, s.llm_backend}
     if s.imap_host or s.imap_user or s.imap_password:
         chosen.add("imap")
     items = []
-    for key in ("gmail", "smtp", "imap", "slack", "trello", "hubspot"):
+    for key in ("ollama", "gmail", "smtp", "imap", "slack", "trello", "hubspot"):
         missing = _missing(key, s) if key in chosen else []
         state = "off" if key not in chosen else "incomplete" if missing else "configured"
         items.append({"key": key, "state": state, "missing": missing})

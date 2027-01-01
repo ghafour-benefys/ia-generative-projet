@@ -144,11 +144,17 @@ def test_liste_des_integrations_sans_secret(client, monkeypatch):
     use(monkeypatch, {**GMAIL_ENV, **SLACK_ENV, "SLACK_CHANNEL": ""})
     answer = client.get("/integrations")
     items = {item["key"]: item for item in answer.json()}
-    assert list(items) == ["gmail", "smtp", "imap", "slack", "trello", "hubspot"]
+    assert list(items) == ["ollama", "gmail", "smtp", "imap", "slack", "trello", "hubspot"]
     assert items["gmail"] == {"key": "gmail", "state": "configured", "missing": []}
     assert items["slack"] == {"key": "slack", "state": "incomplete", "missing": ["SLACK_CHANNEL"]}
-    assert items["smtp"]["state"] == items["trello"]["state"] == items["imap"]["state"] == "off"
+    assert items["ollama"]["state"] == items["smtp"]["state"] == items["trello"]["state"] == items["imap"]["state"] == "off"
     assert not any(secret in answer.text for secret in ("jeton-slack-test", "abcd", "agent.demo"))
+
+
+def test_le_vrai_modele_est_annonce(client, monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "ollama")
+    monkeypatch.setenv("LLM_MODEL", "qwen-test")
+    assert client.get("/integrations").json()[0] == {"key": "ollama", "state": "configured", "missing": []}
 
 
 def test_essai_de_connexion_reserve_au_validateur(client):
@@ -202,3 +208,22 @@ def test_essai_email_identifiants_refuses(client, monkeypatch):
     monkeypatch.setattr(smtplib, "SMTP", server)
     answer = client.post("/integrations/gmail/test", headers=VALIDATOR).json()
     assert answer["ok"] is False and "identifiants refusés" in answer["message"]
+
+
+def test_trello_ids_affiche_tableaux_listes_et_membres(monkeypatch, capsys):
+    from scripts import trello_ids
+
+    data = {"boards": [{"id": "B1", "name": "Démo"}], "lists": [{"id": "L1", "name": "À faire"}],
+            "members": [{"id": "m1", "fullName": "Sara Benali"}]}
+    fake = FakeTrello()
+    fake.answer = lambda r: httpx.Response(200, json=data[r.url.path.rsplit("/", 1)[1]])
+    use(monkeypatch, {"TRELLO_KEY": "cle-trello-test", "TRELLO_TOKEN": "jeton-trello-test"}, fake)
+    assert trello_ids.main() == 0
+    out = capsys.readouterr().out
+    assert "TRELLO_BOARD_ID=B1" in out and "L1" in out and "Sara Benali" in out and "trello-test" not in out
+
+
+def test_trello_ids_sans_cle(capsys):
+    from scripts import trello_ids
+
+    assert trello_ids.main() == 1 and "TRELLO_KEY" in capsys.readouterr().out

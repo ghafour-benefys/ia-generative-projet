@@ -10,7 +10,7 @@
 body { margin: 0; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
-h1 { font-size: 1.2rem; font-weight: 700; }
+h1 { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
 h2 { font-size: 1.45rem; font-weight: 600; line-height: 1.25; text-wrap: balance; }
 h3 { font-size: 1rem; font-weight: 600; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -35,9 +35,9 @@ summary { cursor: pointer; color: var(--petrol); font-weight: 500; }
 
 /* En-tête et circuit */
 .top { position: sticky; top: 0; z-index: 2; background: var(--deep); color: #fff; }
-.bar { display: flex; align-items: center; gap: 1.75rem; padding: .7rem 2rem; }
-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
-nav button { padding: .4rem .9rem; border: 0; border-radius: 6px; background: none; color: #cfe0e4; font-weight: 500; }
+.bar { display: flex; align-items: center; gap: 1.1rem; padding: .7rem 2rem; }
+nav { display: flex; flex-wrap: wrap; gap: .15rem; margin-right: auto; }
+nav button { padding: .4rem .6rem; border: 0; border-radius: 6px; background: none; color: #cfe0e4; font-weight: 500; }
 nav button:hover { color: #fff; }
 nav button[aria-current] { background: var(--petrol); color: #fff; }
 .count { display: inline-block; min-width: 1.5rem; margin-left: .5rem; padding: 0 .35rem; border-radius: 1rem; background: var(--amber); color: var(--ink); font-weight: 700; font-size: .9rem; }
@@ -46,7 +46,7 @@ nav button[aria-current] { background: var(--petrol); color: #fff; }
 .model-busy span { background: var(--amber); }
 .model-bad span { background: #ff8a80; }
 .profiles { display: flex; padding: 3px; border-radius: 8px; background: #072b33; }
-.profiles button { padding: .3rem .85rem; border: 0; border-radius: 6px; background: none; color: #cfe0e4; font-size: .95rem; white-space: nowrap; }
+.profiles button { padding: .3rem .65rem; border: 0; border-radius: 6px; background: none; color: #cfe0e4; font-size: .95rem; white-space: nowrap; }
 .profiles button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 
 .circuit { padding: .5rem 2rem 1.1rem; }
@@ -236,6 +236,21 @@ figcaption span { color: var(--muted); font-size: .92rem; }
 .latency .middle { background: #9cc4ce; border-radius: 4px; min-width: 2px; }
 .latency .median { width: 3px; background: var(--ink); }
 
+/* Démonstration */
+.demo > p { margin: .3rem 0 1rem; }
+.demo > ol { margin-bottom: 2rem; counter-reset: act; background: var(--surface); border-radius: 10px; }
+.act { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: .6rem 2rem; padding: 1.1rem 1.6rem 1.1rem 4.2rem; counter-increment: act; }
+.act + .act { border-top: 1px solid var(--line); }
+.act::before { content: counter(act); position: absolute; left: 1.6rem; top: .8rem; font: 700 1.7rem/1.3 "Barlow Semi Condensed", Barlow, sans-serif; color: var(--petrol); }
+.act h3 { font-size: 1.2rem; }
+.act-message { margin: .2rem 0 .4rem; font-weight: 500; color: var(--petrol); }
+.act ul { margin-left: 1.1rem; list-style: disc; }
+.act .hint { margin-top: .4rem; }
+.act-state { font-weight: 600; }
+.demo table { width: 100%; margin-top: .6rem; border-collapse: collapse; background: var(--surface); border-radius: 10px; }
+.demo th, .demo td { padding: .5rem 1.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.demo td:first-child { font-weight: 600; }
+
 /* Intégrations */
 .integrations > p { max-width: 70ch; margin: .3rem 0 1rem; }
 .integrations > ul { background: var(--surface); border-radius: 10px; }
@@ -267,7 +282,7 @@ figcaption span { color: var(--muted); font-size: .92rem; }
   .timeline .what { grid-column: 1 / -1; }
   .bars li { grid-template-columns: 8rem 1fr; }
 }
-@media (max-width: 800px) { .service { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .service, .act { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }

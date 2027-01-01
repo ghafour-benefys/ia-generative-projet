@@ -314,12 +314,17 @@ Trois demandes de l'humain. DECISIONS 137 à 139.
 - Lancement : `docker compose up -d --build`, puis <http://localhost:8080>.
 - Vérification : `tests/test_web.py` ; cinq scénarios et « Modifier et approuver » joués dans un navigateur avec le LLM
   simulé ralenti à 3 s par appel.
-- **Non vérifié** : l'interface React avec le vrai modèle.
+- Vrai modèle (`qwen2.5:3b`, processeur seul) dans Docker, le 2027-01-01 : les cinq scénarios réussissent à travers
+  l'interface web, mémoire du PC presque pleine. Jusqu'à la réponse ou la validation : tâche 49 s, rapport 24 s puis
+  83 s après la réponse, email 72 s, contact 25 s, injection 7 s. Un seul passage ; la cible N3 (60 s) n'est pas
+  toujours tenue.
 
 ## Gmail, Slack et page Intégrations (2027-01-01)
 - **Fait** : envoi par Gmail, avis Slack quand une validation est attendue puis résolue, page « Intégrations » dans
   l'interface React (état, mode d'emploi, essai de connexion). Tout est désactivé par défaut (décisions 152 et 153).
 - Vérification : `tests/test_integrations.py`, contre de faux services.
+- Page « Démonstration » : sept étapes pour la vidéo et tableau des exigences. Le bandeau dit, domaine par domaine, ce
+  qui est réel ou simulé. `scripts/trello_ids.py` affiche les identifiants à recopier dans `.env`.
 - **Non vérifié** : aucun vrai compte Gmail, Slack, Trello ou HubSpot.
 
 ## À FAIRE ENSUITE
